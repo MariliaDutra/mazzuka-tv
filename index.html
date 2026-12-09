@@ -5,75 +5,104 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mazzuka TV</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=VT323&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* Feita pra ver do sofá: tudo em vh, letras grandes, controle remoto (setas + OK). */
-:root{--pink:#ff3ea5;--gold:#ffd23f;--green:#7cff6b;--ink:#f6efff;--mute:#b9abcf;--glass:rgba(16,10,24,.9);--lab:24vw}
+/* Mazzuka TV: feita pra ver do sofá (tudo em vh) e usar com controle remoto (setas + OK).
+   Marca fixa + uma "pele" por família de canal: drag, palco, carnaval, pista, vhs. */
+:root{--ink:#FFF6FB;--mute:#B9A6C4;--soft:#D9C8E2;--glass:rgba(20,10,26,.94);--line:#3A2244;--pink:#FF2E93;--lab:25vw}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Rubik,system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Inter,system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
+.fill{color:transparent;-webkit-background-clip:text;background-clip:text}
+.disp{font-family:'Archivo Black',Inter,sans-serif;font-weight:400}
 #stage{position:fixed;inset:0}
 #stage iframe,#yt,#vid{position:absolute;inset:0;width:100%;height:100%;border:0}
 #vid{display:none;object-fit:contain;background:#000}
 #static{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:none}
 #shield{position:absolute;inset:0;cursor:none}
 body.mouse #shield{cursor:default}
-.osd{position:absolute;top:3vh;left:3vw;font-family:VT323,monospace;font-size:8vh;line-height:.9;color:var(--green);text-shadow:0 0 1.2vh rgba(124,255,107,.6);opacity:0;transition:opacity .5s;pointer-events:none}
-.osd small{display:block;font-size:.5em}
+
+/* número do canal no canto */
+.osd{position:absolute;top:3.5vh;left:3vw;opacity:0;transition:opacity .5s;pointer-events:none;filter:drop-shadow(0 .3vh 1.2vh rgba(0,0,0,.85))}
 .osd.show{opacity:1}
-.live{position:absolute;top:3.4vh;right:3vw;background:#e1132f;color:#fff;font-weight:600;font-size:2vh;padding:.4vh .8vw;border-radius:.6vh;opacity:0;transition:opacity .5s}
+.osd .n{font-size:8.5vh;line-height:1}
+.osd small{display:block;font-size:2.8vh;font-weight:600;color:var(--ink);margin-top:.4vh}
+.live{position:absolute;top:4.4vh;right:3vw;display:flex;align-items:center;gap:.8vh;background:#E1132F;color:#fff;font-weight:800;font-size:2.1vh;letter-spacing:.1vh;padding:.9vh 1.5vh;border-radius:1vh;opacity:0;transition:opacity .5s}
+.live i{width:1.3vh;height:1.3vh;border-radius:50%;background:#fff}
 .osd.show~.live{opacity:1}
-#msg{position:absolute;inset:0;display:none;place-content:center;text-align:center;font-family:VT323,monospace;font-size:7vh;gap:1vh}
-#msg small{font-family:Rubik,sans-serif;font-size:2.6vh;color:var(--mute)}
 
-#banner{position:absolute;left:3vw;right:3vw;bottom:4vh;background:var(--glass);border-radius:2vh;padding:2.4vh 2.4vw;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2.4vw;align-items:center;opacity:0;transform:translateY(2vh);transition:opacity .35s,transform .35s;pointer-events:none}
+/* fora do ar: barras de cor */
+#msg{position:absolute;inset:0;display:none}
+#msg .bars{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr)}
+#msg .bars2{position:absolute;left:0;right:0;bottom:0;height:17vh;display:grid;grid-template-columns:repeat(7,1fr)}
+#msg .card{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(50vw,90vh);background:#0E0712;border:.8vh dotted #F5C451;border-radius:3.6vh;padding:5vh 4vw;text-align:center;display:grid;gap:1.8vh;box-shadow:0 3vh 8vh rgba(0,0,0,.5)}
+#msg .ch{font-size:2.5vh;font-weight:600;letter-spacing:.1vh}
+#msg h2{margin:0;font-size:9vh;line-height:1}
+#msg p{margin:0;font-size:3vh;line-height:1.4;color:var(--soft)}
+
+/* faixa de informação */
+#banner{position:absolute;left:3vw;right:3vw;bottom:5vh;background:var(--glass);border:1px solid var(--line);border-radius:3vh;padding:3.3vh 2.2vw;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2.2vw;align-items:center;opacity:0;transform:translateY(2vh);transition:opacity .35s,transform .35s;pointer-events:none}
 #banner.show{opacity:1;transform:none;pointer-events:auto}
-.bn{font-family:VT323,monospace;font-size:10vh;line-height:.85;color:var(--gold);text-align:center}
-.bn small{display:block;font-family:Rubik,sans-serif;font-size:2.2vh;font-weight:600;color:var(--ink);max-width:16vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lbl{font-size:1.9vh;color:var(--mute)}
-.bnow{font-size:3.6vh;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.prog{height:.8vh;background:rgba(255,255,255,.15);border-radius:1vh;margin:1.2vh 0;overflow:hidden}
-.prog i{display:block;height:100%;width:0;background:var(--pink)}
-.bnext{font-size:2.4vh;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.side{display:grid;gap:1vh;justify-items:end}
-.btns{display:flex;gap:.6vw}
-.btns button{font-size:2.1vh;padding:1.2vh 1.2vw;border:0;border-radius:1.2vh;background:rgba(255,255,255,.1)}
+.bn{display:flex;flex-direction:column;align-items:center;gap:.7vh;border-right:1px solid var(--line);padding-right:2vw;min-width:14vw}
+.bn .n{font-size:9.5vh;line-height:.95}
+.bn .nm{font-size:2.1vh;font-weight:600;color:var(--soft);text-align:center;max-width:16vw;line-height:1.25}
+.fam{font-size:1.7vh;font-weight:800;letter-spacing:.08vh}
+.bmid{display:flex;flex-direction:column;gap:1.1vh;min-width:0}
+.lbl{font-size:2.1vh;font-weight:600}
+.bnow{font-size:4.2vh;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{height:1.1vh;background:rgba(255,255,255,.14);border-radius:1vh;overflow:hidden;margin:.4vh 0}
+.prog i{display:block;height:100%;width:0;border-radius:1vh}
+.bnext{font-size:2.5vh;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side{display:grid;gap:1.3vh;justify-items:start}
+.key{display:flex;align-items:center;gap:1vw;font-size:2.3vh;color:var(--soft)}
+.key b{min-width:8.5vh;text-align:center;padding:.8vh 0;border-radius:1vh;background:#2A1832;color:var(--ink);font-weight:800}
+.key b.ok{background:var(--pink);color:#fff}
+.btns{display:none;gap:.6vw;margin-top:.6vh}
+body.mouse .btns{display:flex}
+.btns button{font-size:1.9vh;padding:1vh 1vw;border:0;border-radius:1vh;background:rgba(255,255,255,.1)}
 .btns button:hover{background:var(--pink)}
-.keys{font-size:1.9vh;color:var(--mute)}
-.keys b{color:var(--ink);font-weight:600}
 
-#guide{position:absolute;inset:0;background:rgba(10,6,16,.95);display:none;flex-direction:column;padding:4vh 3vw}
+/* guia */
+#guide{position:absolute;inset:0;background:rgba(14,7,18,.97);display:none;flex-direction:column;gap:1.6vh;padding:4.5vh 3vw}
 #guide.open{display:flex}
-.gh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:1vh}
-.gh h2{font-size:4.6vh;margin:0;font-weight:800}
-.gh h2 span{color:var(--pink)}
-.clock{font-family:VT323,monospace;font-size:6vh;color:var(--gold)}
-.times{position:relative;height:4vh;margin-left:var(--lab)}
-.times span{position:absolute;font-size:2.2vh;color:var(--mute);padding-left:.5vw;border-left:.2vh solid rgba(255,255,255,.25)}
-.rows{position:relative;flex:1;overflow:hidden}
-.row{display:flex;height:9.6vh;margin-bottom:.9vh;border-radius:1.2vh;cursor:pointer}
-.lab{width:var(--lab);flex:none;display:flex;gap:1vw;align-items:center;padding:0 1.2vw;background:rgba(255,255,255,.07);border-radius:1.2vh 0 0 1.2vh}
-.lab b{font-family:VT323,monospace;font-size:4.6vh;color:var(--gold);font-weight:400}
-.lab span{font-size:2.5vh;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.track{position:relative;flex:1;overflow:hidden;border-radius:0 1.2vh 1.2vh 0;background:rgba(255,255,255,.03)}
-.blk{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.09);border-left:.35vh solid #0a0610;padding:1.2vh .8vw;font-size:2.2vh;line-height:1.25;overflow:hidden}
-.blk.now{background:rgba(255,62,165,.28)}
+.gh{display:flex;justify-content:space-between;align-items:baseline}
+.gh h2{margin:0;font-size:4.7vh;display:flex;gap:1.2vw;align-items:baseline}
+.gh h2 .m{color:var(--pink)}
+.gh h2 .t{font-family:Inter,sans-serif;font-weight:800}
+.clock{font-size:5.6vh;color:#F5C451}
+.times{position:relative;height:3.6vh;margin-left:var(--lab)}
+.times span{position:absolute;font-size:2.3vh;color:var(--mute);padding-left:.6vw;border-left:.25vh solid var(--line)}
+.rows{position:relative;flex:1;overflow:hidden;display:flex;flex-direction:column;gap:1.2vh;padding:.6vh}
+.row{display:flex;flex:none;height:10vh;border-radius:1.8vh;cursor:pointer}
+.lab{width:var(--lab);flex:none;display:flex;gap:1.1vw;align-items:center;padding:0 1.3vw;background:#1E1226;border-radius:1.8vh 0 0 1.8vh}
+.lab .n{font-size:4.6vh;line-height:1}
+.lab .tx{display:flex;flex-direction:column;gap:.3vh;min-width:0}
+.lab .nm{font-size:2.5vh;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{position:relative;flex:1;overflow:hidden;border-radius:0 1.8vh 1.8vh 0;background:#160B1C}
+.blk{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.07);border-left:.4vh solid #0E0712;padding:1.4vh .9vw;font-size:2.2vh;font-weight:600;line-height:1.25;overflow:hidden}
 .blk span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.off{position:absolute;inset:0;display:flex;align-items:center;padding-left:1vw;font-size:2.2vh;color:var(--mute)}
-.row.sel{box-shadow:0 0 0 .5vh var(--pink)}
-.row.sel .lab{background:var(--pink);color:#fff}
-.row.sel .lab b{color:#fff}
-.row.cur .lab span::after{content:" · no ar";font-weight:400;opacity:.8}
-.nowline{position:absolute;top:0;bottom:0;width:.35vh;background:var(--gold);pointer-events:none}
-.ghint{font-size:2.2vh;color:var(--mute);margin-top:1.4vh}
+.lst{position:absolute;top:50%;transform:translateY(-50%);right:0;margin-left:1vw;padding:1vh 1vw 1vh 1.4vw;background:rgba(14,7,18,.88);font-size:2.3vh;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lst span{color:var(--mute);font-weight:400}
+.off{position:absolute;inset:0;display:flex;align-items:center;padding-left:1.2vw;font-size:2.3vh;color:var(--mute)}
+.nowline{position:absolute;top:0;bottom:0;width:.4vh;background:#F5C451;pointer-events:none}
+.row.cur .lab .nm::after{content:" · no ar";font-weight:400;opacity:.75}
+.ghint{font-size:2.3vh;color:var(--mute);display:flex;gap:2.4vw}
 .ghint b{color:var(--ink)}
 
-#power{position:absolute;inset:0;width:100%;border:0;background:radial-gradient(circle at 50% 40%,#3a1f5a,#000 70%);display:grid;place-content:center;justify-items:center;gap:2vh;text-align:center}
-#power h1{margin:0;font-size:11vh;font-weight:800;letter-spacing:-.3vh;line-height:1}
-#power h1 span{color:var(--pink)}
-#power p{margin:0;font-size:3vh;color:var(--mute)}
-#power .ok{font-size:3.4vh;font-weight:600;background:var(--pink);color:#fff;padding:1.6vh 3vw;border-radius:10vh}
-#power:focus-visible .ok{box-shadow:0 0 0 .6vh var(--gold)}
+/* tela de ligar: vinheta com o logo trocando de pele */
+#power{position:absolute;inset:0;width:100%;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.4vh;padding:5vh 4vw;transition:background .6s;background:#1A0612}
+#power .logo{display:flex;flex-direction:column;align-items:center;gap:.6vh;transition:filter .6s}
+#power h1{margin:0;font-size:22vh;line-height:1;letter-spacing:-.3vh}
+#power .tv{font-size:5vh;line-height:1;letter-spacing:3vh;padding-left:3vh}
+#power .cap{font-size:2.8vh;font-weight:600;transition:color .6s}
+#power .fams{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.2vw;width:100%;max-width:170vh;margin-top:2vh}
+#power .f{display:flex;align-items:center;gap:1.1vw;padding:1.8vh 1vw;border-radius:2vh;background:rgba(255,255,255,.06);text-align:left;transition:box-shadow .4s}
+#power .sw{width:7vh;height:7vh;flex:none;border-radius:1.6vh}
+#power .f b{display:block;font-size:2.4vh;font-weight:800}
+#power .f small{display:block;font-size:1.8vh;line-height:1.3;color:var(--soft)}
+#power .ok{display:flex;align-items:center;gap:1.2vw;font-size:3.3vh;font-weight:600;color:#fff;background:var(--pink);border-radius:99vh;padding:1.6vh 3vw 1.6vh 1.2vw}
+#power .ok i{font-style:normal;width:6.4vh;height:6.4vh;border-radius:50%;background:var(--ink);color:var(--pink);display:flex;align-items:center;justify-content:center;font-size:2.2vh;font-weight:800}
+#power:focus-visible .ok{box-shadow:0 0 0 .6vh #F5C451}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -83,19 +112,34 @@ body.mouse #shield{cursor:default}
   <video id="vid" playsinline></video>
   <canvas id="static" width="160" height="90"></canvas>
   <div id="shield"></div>
-  <div id="msg"></div>
-  <div class="osd" id="osd"></div>
-  <div class="live">AO VIVO</div>
+  <div id="msg">
+    <div class="bars"><i style="background:#F5C451"></i><i style="background:#FF2E93"></i><i style="background:#A78BFA"></i><i style="background:#22D3EE"></i><i style="background:#E1132F"></i><i style="background:#7A1440"></i><i style="background:#FFF6FB"></i></div>
+    <div class="bars2"><i style="background:#0E0712"></i><i style="background:#2A1832"></i><i style="background:#0E0712"></i><i style="background:#3A2244"></i><i style="background:#0E0712"></i><i style="background:#2A1832"></i><i style="background:#0E0712"></i></div>
+    <div class="card">
+      <div class="ch" id="mCh"></div>
+      <h2 class="disp fill" id="mTitle">Fora do ar</h2>
+      <p>Esse canal ainda está sem programação.<br>Troque de canal ou abra a programação.</p>
+    </div>
+  </div>
+  <div class="osd" id="osd"><div class="n disp fill" id="oN"></div><small id="oName"></small></div>
+  <div class="live"><i></i>AO VIVO</div>
 
   <div id="banner">
-    <div class="bn" id="bNum"></div>
-    <div>
+    <div class="bn">
+      <div class="n disp fill" id="bNum"></div>
+      <div class="nm" id="bName"></div>
+      <div class="fam" id="bFam"></div>
+    </div>
+    <div class="bmid">
       <div class="lbl" id="bLbl">Agora</div>
       <div class="bnow" id="bNow">—</div>
       <div class="prog"><i id="bProg"></i></div>
       <div class="bnext" id="bNext"></div>
     </div>
     <div class="side">
+      <div class="key"><b>↑ ↓</b>Trocar canal</div>
+      <div class="key"><b class="ok">OK</b>Programação</div>
+      <div class="key"><b>M</b>Tirar o som</div>
       <div class="btns">
         <button tabindex="-1" id="mDown">CH −</button>
         <button tabindex="-1" id="mUp">CH +</button>
@@ -103,21 +147,24 @@ body.mouse #shield{cursor:default}
         <button tabindex="-1" id="mMute">Som</button>
         <button tabindex="-1" id="mFull">Tela cheia</button>
       </div>
-      <div class="keys"><b>↑ ↓</b> canais · <b>OK</b> guia · <b>M</b> som · <b>F</b> tela cheia</div>
     </div>
   </div>
 
   <div id="guide">
-    <div class="gh"><h2>Mazzuka <span>TV</span> · Programação</h2><div class="clock" id="clock"></div></div>
+    <div class="gh"><h2 class="disp"><span class="m">MAZZUKA TV</span><span class="t">Programação</span></h2><div class="clock disp" id="clock"></div></div>
     <div class="times" id="times"></div>
     <div class="rows" id="rows"></div>
-    <div class="ghint"><b>↑ ↓</b> escolher canal · <b>OK</b> assistir · <b>Voltar</b> fechar</div>
+    <div class="ghint"><span><b>↑ ↓</b> escolher canal</span><span><b>OK</b> assistir</span><span><b>Voltar</b> fechar</span></div>
   </div>
 
   <button id="power" autofocus>
-    <h1>Mazzuka <span>TV</span></h1>
-    <p>Lip syncs, musicais e clipes passando o dia todo.</p>
-    <span class="ok">Aperte OK para ligar</span>
+    <div class="logo" id="pLogo">
+      <h1 class="disp fill" id="pFill">MAZZUKA</h1>
+      <div class="tv disp">TV</div>
+    </div>
+    <div class="cap" id="pCap"></div>
+    <div class="fams" id="pFams"></div>
+    <span class="ok"><i>OK</i>Aperte OK para ligar</span>
   </button>
 </div>
 
@@ -130,6 +177,26 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const EPOCH = Date.UTC(2026, 0, 1);
 const H12 = 12 * 3600e3;
+
+// ---------- peles (uma por família de canal) ----------
+const FAM = {
+  drag: { label: 'DRAG', name: 'Drag', cap: 'Drag · lantejoula', ch: 'Lip syncs, Snatch Game, Pop Diva', color: '#FF6FB4', ground: '#1A0612',
+    fill: 'radial-gradient(circle at 35% 35%, #FFE3F2 0 1.5px, #FF2E93 2.5px 4.5px, #9E0F55 5.5px) 0 0 / 11px 11px', glow: 'drop-shadow(0 0 2.4vh rgba(255,46,147,.45))' },
+  palco: { label: 'PALCO', name: 'Palco', cap: 'Palco · luzes de marquise', ch: 'Broadway, Musicais BR, Filme Musical', color: '#F5C451', ground: '#150E04',
+    fill: 'radial-gradient(circle, #FFF7D1 0 3px, #F5C451 4px 100%) 0 0 / 16px 16px', glow: 'drop-shadow(0 0 2.4vh rgba(245,196,81,.45))' },
+  carnaval: { label: 'CARNAVAL', name: 'Carnaval', cap: 'Carnaval · confete e serpentina', ch: 'Trechos, Desfiles, Bate-cabelo', color: '#FF5A5F', ground: '#1A0406',
+    fill: 'radial-gradient(circle at 20% 30%, #FFFFFF 0 4px, transparent 5px) 0 0 / 30px 30px, radial-gradient(circle at 70% 65%, #FFFFFF 0 3px, transparent 4px) 0 0 / 38px 38px, radial-gradient(circle at 45% 85%, #FFD9DA 0 3px, transparent 4px) 0 0 / 26px 26px, repeating-linear-gradient(135deg, #E1132F 0 18px, #C40E27 18px 36px)', glow: 'drop-shadow(0 0 2vh rgba(225,19,47,.5))' },
+  pista: { label: 'PISTA', name: 'Pista', cap: 'Pista · neon de ballroom', ch: 'Ballroom, Clipes BR', color: '#22D3EE', ground: '#0C0618',
+    fill: 'linear-gradient(90deg, #A78BFA, #22D3EE)', glow: 'drop-shadow(0 0 2.6vh rgba(139,92,246,.6))' },
+  vhs: { label: 'ANOS 90', name: 'DeLorean 90', cap: 'Anos 90 · fita VHS', ch: 'Clipes e divas dos anos 90', color: '#E5E5E5', ground: '#0B0B0D',
+    fill: 'repeating-linear-gradient(0deg, #F2F2F2 0 3px, #8F8F99 3px 5px)', glow: 'drop-shadow(-4px 0 0 #FF2E4D) drop-shadow(4px 0 0 #22D3EE)' }
+};
+const FAM_ORDER = ['drag', 'palco', 'carnaval', 'pista', 'vhs'];
+const fam = ch => FAM[ch && ch.f] || FAM.drag;
+const paint = (el, fill) => { el.style.background = fill; el.style.webkitBackgroundClip = 'text'; el.style.backgroundClip = 'text'; };
+const clipCss = ';-webkit-background-clip:text;background-clip:text';
+// textura em tamanho menor, para números pequenos
+const smallFill = f => f.fill.replace(/(\d+)px (\d+)px/g, (m, a, b) => Math.round(a * .7) + 'px ' + Math.round(b * .7) + 'px');
 
 // ---------- canais ----------
 const ytId = s => { const m = String(s).match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : null); };
@@ -146,9 +213,9 @@ function build(list) {
       if (v.dur) it.d = +v.dur;
       return it;
     }).filter(it => it.yt || /^https?:\/\//.test(it.src));
-    return { n: c.numero || (i + 1), name: c.nome || ('Canal ' + (i + 1)), pl: c.playlist ? plId(c.playlist) : null, shuffle: !!c.embaralhar, base: base };
+    return { n: c.numero || (i + 1), name: c.nome || ('Canal ' + (i + 1)), f: c.familia || 'drag', pl: c.playlist ? plId(c.playlist) : null, shuffle: !!c.embaralhar, base: base };
   });
-  if (!out.length) out.push({ n: 1, name: 'Canal 1', base: [] });
+  if (!out.length) out.push({ n: 1, name: 'Canal 1', f: 'drag', base: [] });
   return out;
 }
 async function loadGrade() {
@@ -166,7 +233,6 @@ const key = it => it.yt ? 'yt:' + it.yt : 'f:' + it.src;
 const dur = it => it.d || (info[key(it)] || {}).d || 240;
 const title = it => it.title || (info[key(it)] || {}).t || (it.yt ? 'Vídeo do YouTube' : decodeURIComponent(it.src.split('/').pop().split('?')[0]).replace(/\.\w+$/, ''));
 const pad = i => String(chans[i] ? chans[i].n : i + 1).padStart(2, '0');
-const num = i => 'CH ' + pad(i);
 const mmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
@@ -215,10 +281,12 @@ async function prefetch() {
   for (let i = 0; i < need.length; i += 25) {
     const r = await api('ids=' + need.slice(i, i + 25).join(','));
     if (!Array.isArray(r)) break;
+    let got = false;
     r.forEach(x => {
-      if (x.d || x.t) info['yt:' + x.id] = { d: x.d || null, t: x.t || null };
+      if (x.d || x.t) { info['yt:' + x.id] = { d: x.d || null, t: x.t || null }; got = true; }
       if (x.embed === false) bad.add('yt:' + x.id);
     });
+    if (!got) break;
     save('tv-info', info); if (guideOpen) renderGuide(); banner(false);
   }
 }
@@ -228,20 +296,32 @@ const cv = $('static'), cx = cv.getContext('2d'); let stOn = false;
 function noise() { if (!stOn) return; const im = cx.createImageData(160, 90); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255 | 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } cx.putImageData(im, 0, 0); requestAnimationFrame(noise); }
 const staticOn = () => { if (!stOn) { stOn = true; cv.style.display = 'block'; noise(); } };
 const staticOff = () => { stOn = false; cv.style.display = 'none'; };
-const showMsg = h => { $('msg').innerHTML = h; $('msg').style.display = 'grid'; };
+function showOff(ch) {
+  const f = fam(ch);
+  $('mCh').textContent = 'CH ' + pad(cur) + ' · ' + ch.name; $('mCh').style.color = f.color;
+  paint($('mTitle'), f.fill);
+  $('msg').style.display = 'block';
+}
 const hideMsg = () => { $('msg').style.display = 'none'; };
 
 let cur = +load('tv-cur', 0) || 0; if (cur >= chans.length) cur = 0;
 let muted = !!load('tv-mute', false), on = false, yt = null, ytReady = false, curKey = null, pendingPl = null, plTimer = 0;
 const triedPl = {};
 let osdT = 0, banT = 0;
-function osd() { const o = $('osd'); o.innerHTML = num(cur) + '<small>' + esc(chans[cur].name) + '</small>'; o.classList.add('show'); clearTimeout(osdT); osdT = setTimeout(() => o.classList.remove('show'), 4000); }
+function osd() {
+  const ch = chans[cur], f = fam(ch);
+  $('oN').textContent = 'CH ' + pad(cur); paint($('oN'), smallFill(f));
+  $('oName').textContent = ch.name;
+  $('osd').classList.add('show'); clearTimeout(osdT); osdT = setTimeout(() => $('osd').classList.remove('show'), 4000);
+}
 function banner(show) {
-  const s = on && slot(chans[cur]);
-  $('bNum').innerHTML = pad(cur) + '<small>' + esc(chans[cur].name) + '</small>';
-  $('bLbl').textContent = s ? 'Agora · termina em ' + mmss(s.left) : 'Agora';
+  const ch = chans[cur], f = fam(ch), s = on && slot(ch);
+  $('bNum').textContent = pad(cur); paint($('bNum'), smallFill(f));
+  $('bName').textContent = ch.name;
+  $('bFam').textContent = f.label; $('bFam').style.color = f.color;
+  $('bLbl').textContent = s ? 'Agora · termina em ' + mmss(s.left) : 'Agora'; $('bLbl').style.color = f.color;
   $('bNow').textContent = s ? title(s.it) : 'Fora do ar';
-  $('bProg').style.width = s ? (100 * s.off / dur(s.it)).toFixed(1) + '%' : '0';
+  $('bProg').style.width = s ? (100 * s.off / dur(s.it)).toFixed(1) + '%' : '0'; $('bProg').style.background = f.color;
   $('bNext').textContent = s ? 'A seguir: ' + title(s.next) : '';
   if (show) { $('banner').classList.add('show'); clearTimeout(banT); banT = setTimeout(() => $('banner').classList.remove('show'), 5000); }
 }
@@ -260,7 +340,7 @@ function tune() {
     return;
   }
   const s = slot(ch);
-  if (!s) { if (ytReady) yt.stopVideo(); vid.pause(); staticOff(); curKey = null; showMsg('Canal fora do ar<small>Esse canal ainda não tem vídeos.</small>'); return; }
+  if (!s) { if (ytReady) yt.stopVideo(); vid.pause(); staticOff(); curKey = null; showOff(ch); return; }
   hideMsg(); staticOn();
   const k = key(s.it); curKey = k;
   if (s.it.yt) {
@@ -311,25 +391,43 @@ function renderGuide() {
   $('clock').textContent = hhmm(now);
   $('times').innerHTML = [0, 1, 2].map(k => '<span style="left:' + (k * 100 / 3) + '%">' + hhmm(t0 + k * 1800e3) + '</span>').join('');
   $('rows').innerHTML = chans.map((ch, i) => {
-    const bl = blocks(ch, t0, t1);
+    const f = fam(ch), bl = blocks(ch, t0, t1), isSel = i === sel;
     const inner = bl.length ? bl.map(b => {
-      const a = Math.max(b.a, t0), z = Math.min(b.b, t1), w = (z - a) / span * 100;
-      return '<div class="blk' + (b.a <= now && now < b.b ? ' now' : '') + '" style="left:' + ((a - t0) / span * 100).toFixed(2) + '%;width:' + w.toFixed(2) + '%">' + (w > 5 ? '<span>' + esc(title(b.it)) + '</span>' : '') + '</div>';
+      const a = Math.max(b.a, t0), z = Math.min(b.b, t1), w = (z - a) / span * 100, isNow = b.a <= now && now < b.b;
+      return '<div class="blk" style="left:' + ((a - t0) / span * 100).toFixed(2) + '%;width:' + w.toFixed(2) + '%' + (isNow ? ';background:' + f.color + '33' : '') + '">' + (w > 5 ? '<span>' + esc(title(b.it)) + '</span>' : '') + '</div>';
     }).join('') : '<div class="off">Fora do ar</div>';
-    return '<div class="row' + (i === sel ? ' sel' : '') + (i === cur ? ' cur' : '') + '" data-i="' + i + '"><div class="lab"><b>' + pad(i) + '</b><span>' + esc(ch.name) + '</span></div><div class="track">' + inner + '<div class="nowline" style="left:' + ((now - t0) / span * 100).toFixed(2) + '%"></div></div></div>';
+    const nb = bl.filter(b => b.a <= now && now < b.b)[0], ni = nb ? bl.indexOf(nb) : -1;
+    const lst = nb && (nb.b - nb.a) / span < .12 ? '<div class="lst" style="left:' + ((now - t0) / span * 100).toFixed(2) + '%"><b style="color:' + f.color + '">Agora</b> ' + esc(title(nb.it)) + (bl[ni + 1] ? '<span> · Depois: ' + esc(title(bl[ni + 1].it)) + '</span>' : '') + '</div>' : '';
+    return '<div class="row' + (i === cur ? ' cur' : '') + '" data-i="' + i + '" style="' + (isSel ? 'box-shadow:0 0 0 .55vh ' + f.color : '') + '">' +
+      '<div class="lab"><span class="n disp fill" style="background:' + smallFill(f) + clipCss + '">' + pad(i) + '</span><span class="tx"><span class="nm">' + esc(ch.name) + '</span><span class="fam" style="color:' + f.color + '">' + f.label + '</span></span></div>' +
+      '<div class="track">' + inner + lst + '<div class="nowline" style="left:' + ((now - t0) / span * 100).toFixed(2) + '%"></div></div></div>';
   }).join('');
-  const r = $('rows').querySelector('.sel'); if (r) r.scrollIntoView({ block: 'nearest' });
+  const r = $('rows').children[sel]; if (r) r.scrollIntoView({ block: 'nearest' });
 }
 function openGuide() { if (guideOpen) return; guideOpen = true; sel = cur; $('guide').classList.add('open'); $('banner').classList.remove('show'); renderGuide(); try { history.pushState({ g: 1 }, ''); } catch (e) {} }
 function closeGuide(fromPop) { if (!guideOpen) return; guideOpen = false; $('guide').classList.remove('open'); if (!fromPop) { try { history.back(); } catch (e) {} } }
 window.addEventListener('popstate', () => closeGuide(true));
 $('rows').addEventListener('click', e => { const r = e.target.closest('.row'); if (!r) return; cur = +r.dataset.i; closeGuide(); tune(); });
 
+// ---------- vinheta da tela de ligar ----------
+let pi = 0, pTimer = 0;
+$('pFams').innerHTML = FAM_ORDER.map(k => { const f = FAM[k]; return '<div class="f" data-k="' + k + '"><div class="sw" style="background:' + f.fill + '"></div><div><b>' + f.name + '</b><small>' + f.ch + '</small></div></div>'; }).join('');
+function vinheta() {
+  const k = FAM_ORDER[pi], f = FAM[k];
+  $('power').style.background = f.ground;
+  paint($('pFill'), f.fill);
+  $('pLogo').style.filter = f.glow;
+  $('pCap').textContent = f.cap; $('pCap').style.color = f.color;
+  Array.prototype.forEach.call($('pFams').children, el => { el.style.boxShadow = el.dataset.k === k ? '0 0 0 .4vh ' + f.color : 'none'; });
+}
+vinheta();
+if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) pTimer = setInterval(() => { pi = (pi + 1) % FAM_ORDER.length; vinheta(); }, 1800);
+
 // ---------- controles ----------
 const step = d => { cur = (cur + d + chans.length) % chans.length; tune(); };
 function setMute(m) { muted = m; save('tv-mute', m); vid.muted = m; if (ytReady) { if (m) yt.mute(); else yt.unMute(); } $('mMute').textContent = m ? 'Ligar som' : 'Tirar som'; }
 function full() { const d = document, el = d.documentElement; try { if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (p && p.catch) p.catch(() => {}); } } catch (e) {} }
-function power() { if (on) return; on = true; $('power').style.display = 'none'; document.activeElement && document.activeElement.blur && document.activeElement.blur(); full(); setMute(muted); tune(); }
+function power() { if (on) return; on = true; clearInterval(pTimer); $('power').style.display = 'none'; document.activeElement && document.activeElement.blur && document.activeElement.blur(); full(); setMute(muted); tune(); }
 $('power').onclick = power;
 $('mUp').onclick = () => step(1); $('mDown').onclick = () => step(-1);
 $('mGuide').onclick = openGuide; $('mMute').onclick = () => setMute(!muted); $('mFull').onclick = full;
