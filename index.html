@@ -203,16 +203,18 @@ const plId = s => { const m = String(s).match(/list=([\w-]+)/); return m ? m[1] 
 // A grade vem do Supabase (projeto mazzuka-jamboree, gaveta "mazzuka")
 const SB_URL = 'https://xuohnhiztrhxvpgiouvi.supabase.co';
 const SB_KEY = 'sb_publishable_Z6ppaISehrCvgStaQfO1UA_5Oq3gNlU';
+const vids = list => (list || []).map(v => {
+  if (typeof v === 'string') v = { v: v };
+  const s = v.id || v.src || v.v || '', y = ytId(s), it = y ? { yt: y } : { src: s };
+  if (v.titulo) it.title = v.titulo;
+  if (v.dur) it.d = +v.dur;
+  return it;
+}).filter(it => it.yt || /^https?:\/\//.test(it.src));
+const toMin = h => { const a = String(h || '0:0').split(':'); return (+a[0]) * 60 + (+a[1] || 0); };
 function build(list) {
   const out = (list || []).map((c, i) => {
-    const base = (c.videos || []).map(v => {
-      if (typeof v === 'string') v = { v: v };
-      const s = v.id || v.src || v.v || '', y = ytId(s), it = y ? { yt: y } : { src: s };
-      if (v.titulo) it.title = v.titulo;
-      if (v.dur) it.d = +v.dur;
-      return it;
-    }).filter(it => it.yt || /^https?:\/\//.test(it.src));
-    return { n: c.numero || (i + 1), name: c.nome || ('Canal ' + (i + 1)), f: c.familia || 'drag', pl: c.playlist ? plId(c.playlist) : null, shuffle: !!c.embaralhar, base: base };
+    const progs = (c.programas || []).map(p => ({ name: p.nome, dias: p.dias || [], ini: toMin(p.inicio), fim: toMin(p.fim), shuffle: p.embaralhar !== false, base: vids(p.videos) })).filter(p => p.base.length && p.fim > p.ini);
+    return { n: c.numero || (i + 1), name: c.nome || ('Canal ' + (i + 1)), f: c.familia || 'drag', pl: c.playlist ? plId(c.playlist) : null, shuffle: !!c.embaralhar, base: vids(c.videos), progs: progs };
   });
   if (!out.length) out.push({ n: 1, name: 'Canal 1', f: 'drag', base: [] });
   return out;
@@ -246,18 +248,42 @@ function items(ch) {
   ch.base.concat(extra).forEach(it => { const k = key(it); if (!seen[k]) { seen[k] = 1; all.push(it); } });
   return (ch.shuffle ? seeded(all, ch.name) : all).filter(it => !bad.has(key(it)));
 }
-// Onde o loop do canal está num instante t (a grade começa no EPOCH e nunca para)
+// Programas: blocos com nome em dias e horários fixos (hora local de quem assiste)
+function progAt(ch, t) {
+  const ps = ch.progs || []; if (!ps.length) return null;
+  const d = new Date(t), wd = d.getDay(), m = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+  for (const p of ps) {
+    if (p.dias.indexOf(wd) < 0 || m < p.ini || m >= p.fim) continue;
+    const s0 = new Date(d); s0.setHours(Math.floor(p.ini / 60), p.ini % 60, 0, 0);
+    return { p: p, start: s0.getTime(), end: s0.getTime() + (p.fim - p.ini) * 60000 };
+  }
+  return null;
+}
+// próximo início de programa hoje, depois de t (para cortar a grade normal na hora certa)
+function nextProgStart(ch, t) {
+  const d = new Date(t), wd = d.getDay(); let best = Infinity;
+  (ch.progs || []).forEach(p => { if (p.dias.indexOf(wd) < 0) return; const s0 = new Date(d); s0.setHours(Math.floor(p.ini / 60), p.ini % 60, 0, 0); const ts = s0.getTime(); if (ts > t && ts < best) best = ts; });
+  return best;
+}
+function progItems(p) {
+  return (p.shuffle ? seeded(p.base, p.name) : p.base).filter(it => !bad.has(key(it)));
+}
+// Onde o canal está num instante t: dentro de um programa, o loop começa no início do programa;
+// fora dele, a grade normal começa no EPOCH e nunca para
 function where(ch, t) {
-  const its = items(ch); if (!its.length) return null;
+  const pa = progAt(ch, t);
+  const its = pa ? progItems(pa.p) : items(ch); if (!its.length) return null;
   const T = its.reduce((s, it) => s + dur(it), 0);
-  let p = ((t - EPOCH) / 1000) % T;
-  for (let i = 0; i < its.length; i++) { const d = dur(its[i]); if (p < d) return { its: its, i: i, off: p, start: t - p * 1000 }; p -= d; }
+  let p = ((t - (pa ? pa.start : EPOCH)) / 1000) % T;
+  const limit = pa ? pa.end : nextProgStart(ch, t);
+  for (let i = 0; i < its.length; i++) { const d = dur(its[i]); if (p < d) { const st = t - p * 1000; return { its: its, i: i, off: p, start: st, end: Math.min(st + d * 1000, limit), prog: pa }; } p -= d; }
   return null;
 }
 function slot(ch, t) {
-  const w = where(ch, t || Date.now()); if (!w) return null;
-  const it = w.its[w.i];
-  return { it: it, off: w.off, left: dur(it) - w.off, next: w.its[(w.i + 1) % w.its.length] };
+  t = t || Date.now();
+  const w = where(ch, t); if (!w) return null;
+  const it = w.its[w.i], w2 = where(ch, w.end + 500);
+  return { it: it, off: w.off, left: (w.end - t) / 1000, next: w2 ? w2.its[w2.i] : null, prog: w.prog, nextProg: w2 ? w2.prog : null };
 }
 function blocks(ch, t0, t1) {
   const w = where(ch, t0); if (!w) return [];
@@ -318,10 +344,10 @@ function banner(show) {
   $('bNum').textContent = pad(cur); paint($('bNum'), smallFill(f));
   $('bName').textContent = ch.name;
   $('bFam').textContent = f.label; $('bFam').style.color = f.color;
-  $('bLbl').textContent = s ? 'Agora · termina em ' + mmss(s.left) : 'Agora'; $('bLbl').style.color = f.color;
+  $('bLbl').textContent = s ? (s.prog ? s.prog.p.name + ' · até ' + hhmm(s.prog.end) + ' · ' : 'Agora · ') + 'termina em ' + mmss(s.left) : 'Agora'; $('bLbl').style.color = f.color;
   $('bNow').textContent = s ? title(s.it) : 'Fora do ar';
   $('bProg').style.width = s ? (100 * s.off / dur(s.it)).toFixed(1) + '%' : '0'; $('bProg').style.background = f.color;
-  $('bNext').textContent = s ? 'A seguir: ' + title(s.next) : '';
+  $('bNext').textContent = s && s.next ? 'A seguir: ' + (s.nextProg && !s.prog ? s.nextProg.p.name + ' · ' : '') + title(s.next) : '';
   if (show) { $('banner').classList.add('show'); clearTimeout(banT); banT = setTimeout(() => $('banner').classList.remove('show'), 5000); }
 }
 const vid = $('vid');
@@ -329,7 +355,7 @@ function ytFrame(show) { if (ytReady) { const f = yt.getIframe(); if (f) f.style
 
 function tune() {
   if (!on) return;
-  save('tv-cur', cur); osd(); banner(true);
+  save('tv-cur', cur); lastProg = progKey(); osd(); banner(true);
   const ch = chans[cur];
   // playlist que a Vercel não conseguiu ler: pede direto pro player do YouTube
   if (ch.pl && !plCache[ch.pl] && ytReady && !triedPl[ch.pl]) {
@@ -394,11 +420,11 @@ function renderGuide() {
     if (!w) {
       cells = '<div class="cell off"><div class="t">Fora do ar</div></div><div class="cell off"></div><div class="cell off"></div>';
     } else {
-      const it = w.its[w.i], d = dur(it), n1 = w.its[(w.i + 1) % w.its.length], n2 = w.its[(w.i + 2) % w.its.length];
-      const t1 = w.start + d * 1000, t2 = t1 + dur(n1) * 1000;
-      cells = '<div class="cell now"><div class="h" style="color:' + f.color + '">termina em ' + mmss(d - w.off) + '</div><div class="t">' + esc(title(it)) + '</div><i class="bar" style="width:' + (100 * w.off / d).toFixed(1) + '%;background:' + f.color + '"></i></div>' +
-        '<div class="cell"><div class="h">' + hhmm(t1) + '</div><div class="t">' + esc(title(n1)) + '</div></div>' +
-        '<div class="cell"><div class="h">' + hhmm(t2) + '</div><div class="t">' + esc(title(n2)) + '</div></div>';
+      const it = w.its[w.i], d = dur(it), w1 = where(ch, w.end + 500), w2 = w1 ? where(ch, w1.end + 500) : null;
+      const pn = x => x && x.prog ? ' · ' + esc(x.prog.p.name) : '';
+      const cellOf = (x, t) => x ? '<div class="cell"><div class="h">' + hhmm(t) + pn(x) + '</div><div class="t">' + esc(title(x.its[x.i])) + '</div></div>' : '<div class="cell off"></div>';
+      cells = '<div class="cell now"><div class="h" style="color:' + f.color + '">' + (w.prog ? esc(w.prog.p.name) + ' · ' : '') + 'termina em ' + mmss((w.end - now) / 1000) + '</div><div class="t">' + esc(title(it)) + '</div><i class="bar" style="width:' + (100 * w.off / d).toFixed(1) + '%;background:' + f.color + '"></i></div>' +
+        cellOf(w1, w.end) + cellOf(w2, w1 ? w1.end : 0);
     }
     return '<div class="row' + (i === cur ? ' cur' : '') + '" data-i="' + i + '" style="' + (isSel ? 'box-shadow:0 0 0 .5vh ' + f.color : '') + '">' +
       '<div class="lab"><span class="n disp fill" style="background:' + smallFill(f) + clipCss + '">' + pad(i) + '</span><span class="tx"><span class="nm">' + esc(ch.name) + '</span><span class="fam" style="color:' + f.color + '">' + f.label + '</span></span></div>' + cells + '</div>';
@@ -462,7 +488,13 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 
-setInterval(() => { if (!on) return; if ($('banner').classList.contains('show')) banner(false); if (guideOpen) renderGuide(); }, 1000);
+let lastProg = '';
+const progKey = () => { const pa = progAt(chans[cur], Date.now()); return pa ? pa.p.name + '@' + pa.start : ''; };
+setInterval(() => {
+  if (!on) return;
+  const k = progKey(); if (k !== lastProg) { lastProg = k; tune(); return; }
+  if ($('banner').classList.contains('show')) banner(false); if (guideOpen) renderGuide();
+}, 1000);
 setMute(muted); banner(false);
 loadGrade().then(g => { chans = build(g); if (cur >= chans.length) cur = 0; banner(false); if (on) tune(); prefetch(); });
 }
