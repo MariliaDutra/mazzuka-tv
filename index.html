@@ -265,14 +265,15 @@ function nextProgStart(ch, t) {
   (ch.progs || []).forEach(p => { if (p.dias.indexOf(wd) < 0) return; const s0 = new Date(d); s0.setHours(Math.floor(p.ini / 60), p.ini % 60, 0, 0); const ts = s0.getTime(); if (ts > t && ts < best) best = ts; });
   return best;
 }
-function progItems(p) {
-  return (p.shuffle ? seeded(p.base, p.name) : p.base).filter(it => !bad.has(key(it)));
+// embaralhado: cada sessão (dia + horário) ganha uma ordem diferente, igual em todos os aparelhos
+function progItems(p, start) {
+  return (p.shuffle ? seeded(p.base, p.name + '@' + start) : p.base).filter(it => !bad.has(key(it)));
 }
 // Onde o canal está num instante t: dentro de um programa, o loop começa no início do programa;
 // fora dele, a grade normal começa no EPOCH e nunca para
 function where(ch, t) {
   const pa = progAt(ch, t);
-  const its = pa ? progItems(pa.p) : items(ch); if (!its.length) return null;
+  const its = pa ? progItems(pa.p, pa.start) : items(ch); if (!its.length) return null;
   const T = its.reduce((s, it) => s + dur(it), 0);
   let p = ((t - (pa ? pa.start : EPOCH)) / 1000) % T;
   const limit = pa ? pa.end : nextProgStart(ch, t);
