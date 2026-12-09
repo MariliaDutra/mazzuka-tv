@@ -103,6 +103,20 @@ body.mouse .btns{display:flex}
 #power .ok{display:flex;align-items:center;gap:1.2vw;font-size:3.3vh;font-weight:600;color:#fff;background:var(--pink);border-radius:99vh;padding:1.6vh 3vw 1.6vh 1.2vw}
 #power .ok i{font-style:normal;width:6.4vh;height:6.4vh;border-radius:50%;background:var(--ink);color:var(--pink);display:flex;align-items:center;justify-content:center;font-size:2.2vh;font-weight:800}
 #power:focus-visible .ok{box-shadow:0 0 0 .6vh #F5C451}
+/* sintonizando: aparece na hora em que troca de canal, até o vídeo começar */
+#tuning{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2.6vh;padding:4vw;text-align:center;background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(255,255,255,.08),transparent 70%),var(--ground,#0E0712)}
+#tuning.on{display:flex;animation:tuIn .18s ease-out}
+@keyframes tuIn{from{opacity:.4}to{opacity:1}}
+#tuning .pill{font-size:2.8vh;font-weight:600;padding:1.4vh 2.6vw;border:1px solid rgba(255,255,255,.22);border-radius:99vh;background:rgba(0,0,0,.25);max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tuning .tl{font-size:2.3vh;font-weight:800;letter-spacing:.7vh;text-transform:uppercase}
+#tuning .tt{font-size:5.4vh;font-weight:800;line-height:1.15;max-width:84%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#tuning .tb{width:24vh;height:.7vh;border-radius:1vh;background:rgba(255,255,255,.14);overflow:hidden}
+#tuning .tb i{display:block;width:38%;height:100%;border-radius:1vh;animation:tuBar 1.1s ease-in-out infinite}
+@keyframes tuBar{0%{transform:translateX(-110%)}100%{transform:translateX(270%)}}
+body.win #tuning{gap:1.8vh}
+body.win #tuning .pill{font-size:2vh}
+body.win #tuning .tl{font-size:1.7vh;letter-spacing:.5vh}
+body.win #tuning .tt{font-size:3.6vh}
 /* modo janela (computador com mouse): vídeo numa caixa, painel ao lado e guia embaixo */
 #screen{position:absolute;inset:0}
 #top{display:none;position:absolute;left:2vw;right:2vw;top:0;height:9vh;align-items:center;justify-content:space-between;gap:2vw}
@@ -151,6 +165,7 @@ body.win #msg .bars2{height:12%}
   <div id="yt"></div>
   <video id="vid" playsinline></video>
   <canvas id="static" width="160" height="90"></canvas>
+  <div id="tuning"><div class="pill" id="tuPill"></div><div class="tl" id="tuLbl">Sintonizando</div><div class="tt" id="tuTitle"></div><div class="tb"><i id="tuBar"></i></div></div>
   <div id="shield" tabindex="0" role="button" aria-label="Mazzuka TV"></div>
   <div id="msg">
     <div class="bars"><i style="background:#F5C451"></i><i style="background:#FF2E93"></i><i style="background:#A78BFA"></i><i style="background:#22D3EE"></i><i style="background:#E1132F"></i><i style="background:#7A1440"></i><i style="background:#FFF6FB"></i></div>
@@ -361,8 +376,15 @@ async function prefetch() {
 // ---------- tela ----------
 const cv = $('static'), cx = cv.getContext('2d'); let stOn = false;
 function noise() { if (!stOn) return; const im = cx.createImageData(160, 90); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255 | 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } cx.putImageData(im, 0, 0); requestAnimationFrame(noise); }
-const staticOn = () => { if (!stOn) { stOn = true; cv.style.display = 'block'; noise(); } };
-const staticOff = () => { stOn = false; cv.style.display = 'none'; };
+// "Sintonizando": cobre o vídeo enquanto ele carrega (no lugar do chuvisco), com a cor da família
+function tuning(ch, s) {
+  const f = fam(ch);
+  $('tuPill').textContent = 'CH ' + pad(chans.indexOf(ch)) + ' · ' + ch.name;
+  $('tuLbl').style.color = f.color; $('tuBar').style.background = f.color;
+  $('tuTitle').textContent = s ? (s.prog ? s.prog.p.name : title(s.it)) : '';
+}
+const staticOn = () => { stOn = true; $('tuning').classList.add('on'); };
+const staticOff = () => { stOn = false; $('tuning').classList.remove('on'); };
 function showOff(ch) {
   const f = fam(ch);
   $('mCh').textContent = 'CH ' + pad(cur) + ' · ' + ch.name; $('mCh').style.color = f.color;
@@ -410,7 +432,7 @@ function tune() {
   }
   const s = slot(ch);
   if (!s) { if (ytReady) yt.stopVideo(); vid.pause(); staticOff(); curKey = null; showOff(ch); return; }
-  hideMsg(); staticOn();
+  hideMsg(); tuning(ch, s); staticOn();
   const k = key(s.it); curKey = k;
   if (s.it.yt) {
     vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
@@ -497,7 +519,17 @@ vinheta();
 if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) pTimer = setInterval(() => { pi = (pi + 1) % FAM_ORDER.length; vinheta(); }, 1800);
 
 // ---------- controles ----------
-const step = d => { cur = (cur + d + chans.length) % chans.length; tune(); };
+// Zapping: a tela "Sintonizando" aparece na hora; o vídeo só carrega quando a pessoa para de
+// apertar (350 ms), assim passar por vários canais seguidos fica rápido e não engasga.
+let zapT = 0;
+function step(d) {
+  if (!on) return;
+  cur = (cur + d + chans.length) % chans.length;
+  const ch = chans[cur], s = slot(ch);
+  osd(); banner(true); skin(ch);
+  if (s) { hideMsg(); tuning(ch, s); staticOn(); if (ytReady) yt.pauseVideo(); vid.pause(); }
+  clearTimeout(zapT); zapT = setTimeout(tune, 350);
+}
 function setMute(m) { muted = m; save('tv-mute', m); vid.muted = m; if (ytReady) { if (m) yt.mute(); else yt.unMute(); } $('mMute').textContent = m ? 'Ligar som' : 'Tirar som'; }
 function full() { const d = document, el = d.documentElement; try { if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (p && p.catch) p.catch(() => {}); } } catch (e) {} }
 // Modo janela x modo TV: TV, Fire TV e celular ficam sempre em tela cheia;
