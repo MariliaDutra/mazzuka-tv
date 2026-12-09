@@ -19,7 +19,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #stage iframe,#yt,#vid{position:absolute;inset:0;width:100%;height:100%;border:0}
 #vid{display:none;object-fit:contain;background:#000}
 #static{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:none}
-#shield{position:absolute;inset:0;cursor:none}
+#shield{position:absolute;inset:0;cursor:none;outline:none}
 body.mouse #shield{cursor:default}
 
 /* número do canal no canto */
@@ -151,7 +151,7 @@ body.win #msg .bars2{height:12%}
   <div id="yt"></div>
   <video id="vid" playsinline></video>
   <canvas id="static" width="160" height="90"></canvas>
-  <div id="shield"></div>
+  <div id="shield" tabindex="0" role="button" aria-label="Mazzuka TV"></div>
   <div id="msg">
     <div class="bars"><i style="background:#F5C451"></i><i style="background:#FF2E93"></i><i style="background:#A78BFA"></i><i style="background:#22D3EE"></i><i style="background:#E1132F"></i><i style="background:#7A1440"></i><i style="background:#FFF6FB"></i></div>
     <div class="bars2"><i style="background:#0E0712"></i><i style="background:#2A1832"></i><i style="background:#0E0712"></i><i style="background:#3A2244"></i><i style="background:#0E0712"></i><i style="background:#2A1832"></i><i style="background:#0E0712"></i></div>
@@ -518,7 +518,12 @@ function setMode(w) {
   skin(chans[cur]); banner(false);
 }
 function tvMode() { setMode(false); if (!isFull()) full(); }
-function power(mouse) { if (on) return; on = true; clearInterval(pTimer); $('power').style.display = 'none'; document.activeElement && document.activeElement.blur && document.activeElement.blur(); if (mouse && canWin()) setMode(true); else tvMode(); setMute(muted); tune(); }
+// Fire TV (Silk): se nada na página estiver selecionado, o controle vira um cursor de mouse e as setas
+// param de chegar na TV. Por isso a tela fica sempre "selecionada" (foco no #shield) e o foco volta
+// para ela se o player do YouTube roubar.
+function grab() { const s = $('shield'); if (on && document.activeElement !== s) { try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); } } }
+window.addEventListener('blur', () => setTimeout(grab, 150));
+function power(mouse) { if (on) return; on = true; clearInterval(pTimer); $('power').style.display = 'none'; document.activeElement && document.activeElement.blur && document.activeElement.blur(); if (mouse && canWin()) setMode(true); else tvMode(); setMute(muted); tune(); grab(); }
 $('power').onclick = e => power(e.detail > 0);
 const onFull = () => { if (!on) return; if (isFull()) setMode(false); else if (lastInput === 'mouse') setMode(true); };
 document.addEventListener('fullscreenchange', onFull); document.addEventListener('webkitfullscreenchange', onFull);
@@ -533,7 +538,7 @@ let mouseT = 0;
 document.addEventListener('mousemove', () => { lastInput = 'mouse'; document.body.classList.add('mouse'); if (on && !guideOpen) banner(true); clearTimeout(mouseT); mouseT = setTimeout(() => document.body.classList.remove('mouse'), 3000); });
 
 let digits = '', digT = 0;
-document.addEventListener('keydown', e => {
+window.addEventListener('keydown', e => {
   const k = e.key; lastInput = 'key';
   if (!on) { if (k === 'Enter' || k === ' ' || k.indexOf('Arrow') === 0) { e.preventDefault(); power(false); } return; }
   // na janela, OK (Enter) leva para o modo TV em tela cheia
@@ -558,7 +563,7 @@ document.addEventListener('keydown', e => {
   }
   else return;
   e.preventDefault();
-});
+}, true);
 
 let lastProg = '';
 const progKey = () => { const pa = progAt(chans[cur], Date.now()); return pa ? pa.p.name + '@' + pa.start : ''; };
@@ -568,6 +573,7 @@ setInterval(() => {
   if ($('banner').classList.contains('show') || win) banner(false);
   if (guideOpen) renderGuide(); else if (win) renderGuide(true);
   $('tClock').textContent = hhmm(Date.now());
+  grab();
 }, 1000);
 setMute(muted); banner(false);
 loadGrade().then(g => { chans = build(g); if (cur >= chans.length) cur = 0; banner(false); if (on) tune(); prefetch(); });
