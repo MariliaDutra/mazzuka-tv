@@ -502,7 +502,14 @@ function setMute(m) { muted = m; save('tv-mute', m); vid.muted = m; if (ytReady)
 function full() { const d = document, el = d.documentElement; try { if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (p && p.catch) p.catch(() => {}); } } catch (e) {} }
 // Modo janela x modo TV: TV, Fire TV e celular ficam sempre em tela cheia;
 // no computador, ligar com o mouse abre a janela e ligar pelo teclado (ou o botão Tela cheia) vira modo TV.
-const isTV = /AFT|Silk|SMART-?TV|SmartTV|Tizen|Web0S|webOS|BRAVIA|Android TV|GoogleTV|HbbTV|CrKey|Roku|AppleTV|\bTV\b/i.test(navigator.userAgent);
+// App da Mazzuka TV (APK para Fire TV e Android TV): abre o site com "MazzukaTVApp" no navegador interno
+const isApp = /MazzukaTVApp/.test(navigator.userAgent);
+const isTV = isApp || /AFT|Silk|SMART-?TV|SmartTV|Tizen|Web0S|webOS|BRAVIA|Android TV|GoogleTV|HbbTV|CrKey|Roku|AppleTV|\bTV\b/i.test(navigator.userAgent);
+// o app chama estas funções: teclas especiais do controle (canal +/−, menu) e o botão Voltar
+window.mzKey = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+window.mzBack = () => { if (!on) return false; if (guideOpen) { closeGuide(); return true; } return false; };
+// no app, a TV liga sozinha depois da vinheta
+if (isApp) setTimeout(() => { if (!on) power(false); }, 3600);
 const canWin = () => !isTV && innerWidth >= 900 && innerHeight >= 480;
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 let win = false, lastInput = 'key';
