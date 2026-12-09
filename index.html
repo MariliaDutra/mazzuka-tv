@@ -63,28 +63,28 @@ body.mouse .btns{display:flex}
 .btns button:hover{background:var(--pink)}
 
 /* guia */
-#guide{position:absolute;inset:0;background:rgba(14,7,18,.97);display:none;flex-direction:column;gap:1.6vh;padding:4.5vh 3vw}
+#guide{position:absolute;inset:0;background:rgba(14,7,18,.97);display:none;flex-direction:column;gap:1.4vh;padding:4vh 3vw}
 #guide.open{display:flex}
 .gh{display:flex;justify-content:space-between;align-items:baseline}
-.gh h2{margin:0;font-size:4.7vh;display:flex;gap:1.2vw;align-items:baseline}
+.gh h2{margin:0;font-size:3.8vh;display:flex;gap:1.2vw;align-items:baseline}
 .gh h2 .m{color:var(--pink)}
 .gh h2 .t{font-family:Inter,sans-serif;font-weight:800}
-.clock{font-size:5.6vh;color:#F5C451}
-.times{position:relative;height:3.6vh;margin-left:var(--lab)}
-.times span{position:absolute;font-size:2.3vh;color:var(--mute);padding-left:.6vw;border-left:.25vh solid var(--line)}
-.rows{position:relative;flex:1;overflow:hidden;display:flex;flex-direction:column;gap:1.2vh;padding:.6vh}
-.row{display:flex;flex:none;height:10vh;border-radius:1.8vh;cursor:pointer}
-.lab{width:var(--lab);flex:none;display:flex;gap:1.1vw;align-items:center;padding:0 1.3vw;background:#1E1226;border-radius:1.8vh 0 0 1.8vh}
-.lab .n{font-size:4.6vh;line-height:1}
-.lab .tx{display:flex;flex-direction:column;gap:.3vh;min-width:0}
-.lab .nm{font-size:2.5vh;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.track{position:relative;flex:1;overflow:hidden;border-radius:0 1.8vh 1.8vh 0;background:#160B1C}
-.blk{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.07);border-left:.4vh solid #0E0712;padding:1.4vh .9vw;font-size:2.2vh;font-weight:600;line-height:1.25;overflow:hidden}
-.blk span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.lst{position:absolute;top:50%;transform:translateY(-50%);right:0;margin-left:1vw;padding:1vh 1vw 1vh 1.4vw;background:rgba(14,7,18,.88);font-size:2.3vh;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lst span{color:var(--mute);font-weight:400}
-.off{position:absolute;inset:0;display:flex;align-items:center;padding-left:1.2vw;font-size:2.3vh;color:var(--mute)}
-.nowline{position:absolute;top:0;bottom:0;width:.4vh;background:#F5C451;pointer-events:none}
+.clock{font-size:4.4vh;color:#F5C451}
+.cols{display:grid;grid-template-columns:var(--lab) 1.5fr 1fr 1fr;gap:.8vw;padding:0 .6vh;font-size:1.9vh;font-weight:800;letter-spacing:.08vh;color:var(--mute)}
+.cols span{padding-left:1vw}
+.rows{position:relative;flex:1;overflow:hidden;display:flex;flex-direction:column;gap:.9vh;padding:.6vh}
+.row{display:grid;grid-template-columns:var(--lab) 1.5fr 1fr 1fr;gap:.8vw;flex:none;height:7.6vh;border-radius:1.4vh;cursor:pointer}
+.lab{display:flex;gap:1vw;align-items:center;padding:0 1.1vw;background:#1E1226;border-radius:1.4vh;min-width:0}
+.lab .n{font-size:3.6vh;line-height:1}
+.lab .tx{display:flex;flex-direction:column;gap:.2vh;min-width:0}
+.lab .nm{font-size:2.1vh;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab .fam{font-size:1.4vh}
+.cell{position:relative;display:flex;flex-direction:column;justify-content:center;gap:.4vh;padding:0 1vw;background:#160B1C;border-radius:1.4vh;min-width:0;overflow:hidden}
+.cell .h{font-size:1.6vh;font-weight:600;color:var(--mute)}
+.cell .t{font-size:2vh;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell.now .t{font-weight:800}
+.cell .bar{position:absolute;left:0;bottom:0;height:.5vh}
+.cell.off .t{font-weight:400;color:var(--mute)}
 .row.cur .lab .nm::after{content:" · no ar";font-weight:400;opacity:.75}
 .ghint{font-size:2.3vh;color:var(--mute);display:flex;gap:2.4vw}
 .ghint b{color:var(--ink)}
@@ -122,7 +122,6 @@ body.mouse .btns{display:flex}
     </div>
   </div>
   <div class="osd" id="osd"><div class="n disp fill" id="oN"></div><small id="oName"></small></div>
-  <div class="live"><i></i>AO VIVO</div>
 
   <div id="banner">
     <div class="bn">
@@ -152,7 +151,7 @@ body.mouse .btns{display:flex}
 
   <div id="guide">
     <div class="gh"><h2 class="disp"><span class="m">MAZZUKA TV</span><span class="t">Programação</span></h2><div class="clock disp" id="clock"></div></div>
-    <div class="times" id="times"></div>
+    <div class="cols"><span>Canal</span><span>Agora</span><span>A seguir</span><span>Depois</span></div>
     <div class="rows" id="rows"></div>
     <div class="ghint"><span><b>↑ ↓</b> escolher canal</span><span><b>OK</b> assistir</span><span><b>Voltar</b> fechar</span></div>
   </div>
@@ -387,20 +386,22 @@ window.onYouTubeIframeAPIReady = () => {
 // ---------- guia ----------
 let guideOpen = false, sel = 0;
 function renderGuide() {
-  const now = Date.now(), t0 = Math.floor(now / 1800e3) * 1800e3, t1 = t0 + 5400e3, span = t1 - t0;
+  const now = Date.now();
   $('clock').textContent = hhmm(now);
-  $('times').innerHTML = [0, 1, 2].map(k => '<span style="left:' + (k * 100 / 3) + '%">' + hhmm(t0 + k * 1800e3) + '</span>').join('');
   $('rows').innerHTML = chans.map((ch, i) => {
-    const f = fam(ch), bl = blocks(ch, t0, t1), isSel = i === sel;
-    const inner = bl.length ? bl.map(b => {
-      const a = Math.max(b.a, t0), z = Math.min(b.b, t1), w = (z - a) / span * 100, isNow = b.a <= now && now < b.b;
-      return '<div class="blk" style="left:' + ((a - t0) / span * 100).toFixed(2) + '%;width:' + w.toFixed(2) + '%' + (isNow ? ';background:' + f.color + '33' : '') + '">' + (w > 5 ? '<span>' + esc(title(b.it)) + '</span>' : '') + '</div>';
-    }).join('') : '<div class="off">Fora do ar</div>';
-    const nb = bl.filter(b => b.a <= now && now < b.b)[0], ni = nb ? bl.indexOf(nb) : -1;
-    const lst = nb && (nb.b - nb.a) / span < .12 ? '<div class="lst" style="left:' + ((now - t0) / span * 100).toFixed(2) + '%"><b style="color:' + f.color + '">Agora</b> ' + esc(title(nb.it)) + (bl[ni + 1] ? '<span> · Depois: ' + esc(title(bl[ni + 1].it)) + '</span>' : '') + '</div>' : '';
-    return '<div class="row' + (i === cur ? ' cur' : '') + '" data-i="' + i + '" style="' + (isSel ? 'box-shadow:0 0 0 .55vh ' + f.color : '') + '">' +
-      '<div class="lab"><span class="n disp fill" style="background:' + smallFill(f) + clipCss + '">' + pad(i) + '</span><span class="tx"><span class="nm">' + esc(ch.name) + '</span><span class="fam" style="color:' + f.color + '">' + f.label + '</span></span></div>' +
-      '<div class="track">' + inner + lst + '<div class="nowline" style="left:' + ((now - t0) / span * 100).toFixed(2) + '%"></div></div></div>';
+    const f = fam(ch), isSel = i === sel, w = where(ch, now);
+    let cells;
+    if (!w) {
+      cells = '<div class="cell off"><div class="t">Fora do ar</div></div><div class="cell off"></div><div class="cell off"></div>';
+    } else {
+      const it = w.its[w.i], d = dur(it), n1 = w.its[(w.i + 1) % w.its.length], n2 = w.its[(w.i + 2) % w.its.length];
+      const t1 = w.start + d * 1000, t2 = t1 + dur(n1) * 1000;
+      cells = '<div class="cell now"><div class="h" style="color:' + f.color + '">termina em ' + mmss(d - w.off) + '</div><div class="t">' + esc(title(it)) + '</div><i class="bar" style="width:' + (100 * w.off / d).toFixed(1) + '%;background:' + f.color + '"></i></div>' +
+        '<div class="cell"><div class="h">' + hhmm(t1) + '</div><div class="t">' + esc(title(n1)) + '</div></div>' +
+        '<div class="cell"><div class="h">' + hhmm(t2) + '</div><div class="t">' + esc(title(n2)) + '</div></div>';
+    }
+    return '<div class="row' + (i === cur ? ' cur' : '') + '" data-i="' + i + '" style="' + (isSel ? 'box-shadow:0 0 0 .5vh ' + f.color : '') + '">' +
+      '<div class="lab"><span class="n disp fill" style="background:' + smallFill(f) + clipCss + '">' + pad(i) + '</span><span class="tx"><span class="nm">' + esc(ch.name) + '</span><span class="fam" style="color:' + f.color + '">' + f.label + '</span></span></div>' + cells + '</div>';
   }).join('');
   const r = $('rows').children[sel]; if (r) r.scrollIntoView({ block: 'nearest' });
 }
