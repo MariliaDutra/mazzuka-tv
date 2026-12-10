@@ -158,7 +158,7 @@ const search = { q:"", busy:false, results:null, pick:null, err:"" };  // pick =
 async function doSearch(q){
   search.q = q; search.busy = true; search.results = null; search.err = ""; render();
   try {
-    const r = await fetch("/api/yt?q=" + encodeURIComponent(/karaok/i.test(q) ? q : q + " karaoke"));
+    const r = await fetch("/api/yt?q=" + encodeURIComponent(q));
     search.results = r.ok ? await r.json() : [];
     if (!search.results.length) search.err = "Nada encontrado. Tente outro nome ou cole o link.";
   } catch { search.results = []; search.err = "Não deu pra buscar agora. Cole o link do YouTube."; }
@@ -168,14 +168,10 @@ function searchBlock(prefix){
   const pick = search.pick;
   if (pick) return `<div class="picked"><img src="https://i.ytimg.com/vi/${esc(pick.id)}/mqdefault.jpg" alt=""><div class="meta"><b style="white-space:normal;font-size:14px">${esc(pick.t||"Vídeo escolhido")}</b><span>Vídeo escolhido ✓</span></div>
     <button type="button" class="iconbtn" data-unpick title="Trocar">✕</button></div>`;
-  let html = `<div class="label" style="margin:4px 0 6px">${ytIcon.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-3px;margin-right:6px"')}Vídeo de karaokê</div>
-    <div class="row"><input type="search" id="${prefix}-q" value="${esc(search.q)}" placeholder="Música e artista (ex.: Evidências)" enterkeyhint="search">
-    <button type="button" class="btn small" style="flex:none" data-search="${prefix}">Buscar</button></div>`;
+  let html = `<div class="row"><button type="button" class="btn ghost small ytbtn" data-search="${prefix}">${ytIcon} Buscar karaokê no YouTube</button></div>`;
   if (search.busy) html += `<div class="empty">Buscando…</div>`;
-  if (search.results && search.results.length) html += `<div style="color:var(--mute);font-size:13px;margin-top:10px">${search.results.length} vídeos · toque para escolher, ▶ para testar no YouTube</div>`;
-  if (search.results) html += search.results.map(v=>`<div class="row" style="gap:6px;align-items:stretch"><button type="button" class="yt ${v.embed===false?"off":""}" data-pick="${esc(v.id)}" data-title="${esc(v.t)}" ${v.embed===false?"disabled":""}>
-      <img loading="lazy" src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt=""><div class="meta"><b>${esc(v.t)}</b><span>${esc(v.c)}${v.len?` · ${esc(v.len)}`:""}${v.embed===false?" · não toca na TV":""}</span></div></button>
-      <a class="iconbtn" style="flex:none;width:44px;height:auto;margin-top:8px;text-decoration:none" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener" title="Testar no YouTube">▶</a></div>`).join("");
+  if (search.results) html += search.results.map(v=>`<button type="button" class="yt ${v.embed===false?"off":""}" data-pick="${esc(v.id)}" data-title="${esc(v.t)}" ${v.embed===false?"disabled":""}>
+      <img loading="lazy" src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt=""><div class="meta"><b>${esc(v.t)}</b><span>${esc(v.c)}${v.len?` · ${esc(v.len)}`:""}${v.embed===false?" · não toca na TV":""}</span></div></button>`).join("");
   if (search.err) html += `<div class="err">${esc(search.err)}</div>`;
   html += `<details style="margin-top:10px"><summary>Já tenho o link</summary><div class="row" style="margin-top:8px"><input type="text" id="${prefix}-link" placeholder="Cole o link do YouTube"><button type="button" class="btn ghost small" data-link="${prefix}">Usar</button></div></details>`;
   return html;
@@ -281,7 +277,7 @@ function render(){
   const n=document.getElementById("f-name"), so=document.getElementById("f-song");
   if (n) draft = { name:n.value, song:so.value };
   const act = document.activeElement, aid = act && act.id, caret = act && act.selectionStart;
-  const keepVals = {}; ["a-name","a-song","m-text","f-link","e-link","a-link","newpin","f-q","a-q","e-q"].forEach(k=>{ const el=document.getElementById(k); if (el && el===act) keepVals[k]=el.value; });
+  const keepVals = {}; ["a-name","a-song","m-text","f-link","e-link","a-link","newpin"].forEach(k=>{ const el=document.getElementById(k); if (el && el===act) keepVals[k]=el.value; });
   const y = window.scrollY;
   if (!state.loaded) { $app.innerHTML = `<div class="wrap">${brand("Carregando…")}</div>`; return; }
   const r = route();
@@ -293,11 +289,6 @@ function render(){
 window.addEventListener("hashchange", ()=>{ search.results=null; search.pick=null; editVideo=null; render(); window.scrollTo(0,0); });
 
 /* ---------- eventos ---------- */
-$app.addEventListener("keydown", e=>{
-  if (e.key==="Enter" && e.target.id && /-q$/.test(e.target.id)){ e.preventDefault(); document.querySelector(`[data-search="${e.target.id[0]}"]`)?.click(); }
-});
-// o campo de busca começa com o nome da música
-$app.addEventListener("input", e=>{ if (e.target.id==="f-song" || e.target.id==="a-song"){ const q=document.getElementById(e.target.id[0]+"-q"); if (q && (!q.value || q.dataset.auto)) { q.value=e.target.value; q.dataset.auto="1"; search.q=e.target.value; } } if (/-q$/.test(e.target.id||"")) { delete e.target.dataset.auto; search.q=e.target.value; } });
 $app.addEventListener("submit", async e=>{
   e.preventDefault(); const id = e.target.id;
   if (id==="joinForm"){
@@ -328,12 +319,11 @@ $app.addEventListener("click", async e=>{
   const b = e.target.closest("button"); if (!b) return;
   if (b.id==="logout"){ setPin(""); location.hash="#/"; return; }
   if (b.dataset.search !== undefined){
-    const typed = document.getElementById(b.dataset.search+"-q")?.value || "";
-    const q = typed.trim() || (b.dataset.search==="f" ? document.getElementById("f-song")?.value
+    const q = (b.dataset.search==="f" ? document.getElementById("f-song")?.value
             : b.dataset.search==="a" ? document.getElementById("a-song")?.value
             : (state.queue.find(x=>x.id===editVideo)||{}).song) || "";
     if (!q.trim()){ toast("Escreva o nome da música primeiro"); return; }
-    doSearch(q.trim()); return;
+    doSearch(q.trim() + " karaokê"); return;
   }
   if (b.dataset.pick){ search.pick = { id:b.dataset.pick, t:b.dataset.title }; search.results=null; render(); return; }
   if (b.dataset.unpick !== undefined){ search.pick=null; render(); return; }
