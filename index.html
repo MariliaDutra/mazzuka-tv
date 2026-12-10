@@ -310,7 +310,7 @@ let info = load('tv-info', {}), plCache = load('tv-pl', {});
 const bad = new Set();
 const key = it => it.yt ? 'yt:' + it.yt : 'f:' + it.src;
 // a duração medida pelo player (quando o vídeo já tocou neste aparelho) vale mais que a do catálogo
-const dur = it => (info[key(it)] || {}).d || it.d || 240;
+const dur = it => it.d || (info[key(it)] || {}).d || 240;
 const title = it => it.title || (info[key(it)] || {}).t || (it.yt ? 'Vídeo do YouTube' : decodeURIComponent(it.src.split('/').pop().split('?')[0]).replace(/\.\w+$/, ''));
 const pad = i => String(chans[i] ? chans[i].n : i + 1).padStart(2, '0');
 const mmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
@@ -365,9 +365,26 @@ function where(ch, t) {
 const lag = {};
 const tnow = ch => Date.now() - (lag[ch.n] || 0);
 let effEnd = 0;
+// Acha, perto do horário atual do canal, onde a grade coloca o vídeo que está tocando.
+function occ(ch, k) {
+  const w0 = where(ch, tnow(ch)); if (!w0) return [];
+  const ws = [w0, where(ch, w0.start - 1000), where(ch, w0.end + 500)];
+  return ws.filter(w => w && key(w.its[w.i]) === k);
+}
+// Mantém a grade (faixa, painel e guia) colada no que o player está mostrando de verdade:
+// se o vídeo atrasou ou adiantou, o canal anda junto (até 10 min de diferença).
+function sync(ct) {
+  const ch = chans[cur]; if (!ch || !curKey) return;
+  const now = Date.now(), L = lag[ch.n] || 0; let best = null;
+  occ(ch, curKey).forEach(w => { const nl = L + (tnow(ch) - (w.start + ct * 1000)); if (Math.abs(nl) <= 600000 && (best === null || Math.abs(nl - L) < Math.abs(best - L))) best = nl; });
+  if (best !== null && Math.abs(best - L) > 1500) { lag[ch.n] = best; dlog('acerto da grade ' + Math.round((best - L) / 1000) + 's'); }
+}
 function onEnded() {
   const ch = chans[cur];
-  if (effEnd) { let l = Date.now() - effEnd + 300; if (Math.abs(l) > 300000) l = 0; lag[ch.n] = l; dlog('fim do vídeo · atraso do canal ' + Math.round(l / 1000) + 's'); }
+  // o próximo vídeo começa do começo: a grade do canal vai para o fim do vídeo que acabou
+  const w = occ(ch, curKey)[0];
+  if (w) { let l = (lag[ch.n] || 0) + (tnow(ch) - w.end) + 300; if (Math.abs(l) > 600000) l = 0; lag[ch.n] = l; dlog('fim do vídeo · atraso do canal ' + Math.round(l / 1000) + 's'); }
+  else if (effEnd) { let l = Date.now() - effEnd + 300; if (Math.abs(l) > 600000) l = 0; lag[ch.n] = l; }
   tune();
 }
 function slot(ch, t) {
@@ -771,7 +788,7 @@ function watchdog() {
   let st; try { st = yt.getPlayerState(); } catch (e) { return; }
   if (st !== ytSt) { ytSt = st; ytAt = Date.now(); }
   const t = (Date.now() - ytAt) / 1000;
-  if (st === 1) { if (stOn) staticOff(); return; }
+  if (st === 1) { if (stOn) staticOff(); try { sync(yt.getCurrentTime()); } catch (e) {} return; }
   if (st === 0) return;
   if (st === 2 && t > 1.5) { dlog('vigia: estava pausado, mandei tocar'); yt.playVideo(); ytAt = Date.now(); }
   else if ((st === -1 || st === 5) && t > 4) {
@@ -785,6 +802,7 @@ setInterval(() => {
   if (!on) return;
   const k = progKey(); if (k !== lastProg) { lastProg = k; tune(); return; }
   watchdog(); preload();
+  if (curKey && curKey.indexOf('yt:') !== 0 && vid.style.display === 'block' && !vid.paused) sync(vid.currentTime);
   if ($('banner').classList.contains('show') || win) banner(false);
   // o guia de grade é refeito a cada 5 s (mais leve para o Fire TV); teclas refazem na hora
   if ((guideOpen || win) && ++gTick % 5 === 0) renderGuide(true);
@@ -792,6 +810,7 @@ setInterval(() => {
   grab();
 }, 1000);
 setMute(muted); banner(false); if (dbgOn) dbgShow();
+if (dbgOn) window.mzDbg = { sync: sync, slot: () => slot(chans[cur]), title: title, lag: lag, ch: () => chans[cur] };
 loadGrade().then(g => { chans = build(g); if (cur >= chans.length) cur = 0; banner(false); if (on) tune(); prefetch(); });
 }
 </script>
