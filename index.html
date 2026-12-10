@@ -287,12 +287,15 @@ const vids = list => (list || []).map(v => {
   const s = v.id || v.src || v.v || '', y = ytId(s), it = y ? { yt: y } : { src: s };
   if (v.titulo) it.title = v.titulo;
   if (v.dur) it.d = +v.dur;
+  if (v.ed) it.ed = +v.ed;
   return it;
 }).filter(it => it.yt || /^https?:\/\//.test(it.src));
 const toMin = h => { const a = String(h || '0:0').split(':'); return (+a[0]) * 60 + (+a[1] || 0); };
 function build(list) {
   const out = (list || []).map((c, i) => {
     const progs = (c.programas || []).map(p => ({ name: p.nome, dias: p.dias || [], ini: toMin(p.inicio), fim: toMin(p.fim), shuffle: p.embaralhar !== false, base: vids(p.videos) })).filter(p => p.base.length && p.fim > p.ini);
+    // programa com edições: cada semana passa uma edição (em ordem), e depois volta à primeira
+    progs.forEach(p => { const e = [...new Set(p.base.filter(it => it.ed).map(it => it.ed))].sort((a, b) => a - b); if (e.length) p.eds = e; });
     return { n: c.numero || (i + 1), name: c.nome || ('Canal ' + (i + 1)), f: c.familia || 'drag', pl: c.playlist ? plId(c.playlist) : null, shuffle: !!c.embaralhar, base: vids(c.videos), progs: progs };
   });
   if (!out.length) out.push({ n: 1, name: 'Canal 1', f: 'drag', base: [] });
@@ -346,7 +349,12 @@ function nextProgStart(ch, t) {
   return best;
 }
 // embaralhado: cada sessão (dia + horário) ganha uma ordem diferente, igual em todos os aparelhos
+const WEEK = 7 * 864e5;
+// a edição troca toda segunda-feira (EPOCH = 1/1/2026 0h UTC, uma quinta; +4 dias e 3 horas = segunda 5/1, 0h em Brasília)
+const edOf = (p, start) => p.eds ? p.eds[Math.floor((start - EPOCH - 4 * 864e5 - 3 * 36e5) / WEEK) % p.eds.length] : 0;
+const pname = pa => pa.p.name + (pa.p.eds ? ' · Edição ' + edOf(pa.p, pa.start) : '');
 function progItems(p, start) {
+  if (p.eds) { const e = edOf(p, start); const l = p.base.filter(it => it.ed === e && !bad.has(key(it))); if (l.length) return l; }
   return (p.shuffle ? seeded(p.base, p.name + '@' + start) : p.base).filter(it => !bad.has(key(it)));
 }
 // Onde o canal está num instante t: dentro de um programa, o loop começa no início do programa;
@@ -439,7 +447,7 @@ function tuning(ch, s) {
   const f = fam(ch);
   $('tuPill').textContent = 'CH ' + pad(chans.indexOf(ch)) + ' · ' + ch.name;
   $('tuLbl').style.color = f.color; $('tuBar').style.background = f.color;
-  $('tuTitle').textContent = s ? (s.prog ? s.prog.p.name : title(s.it)) : '';
+  $('tuTitle').textContent = s ? (s.prog ? pname(s.prog) : title(s.it)) : '';
 }
 const staticOn = () => { stOn = true; $('tuning').classList.add('on'); };
 const staticOff = () => { stOn = false; $('tuning').classList.remove('on'); };
@@ -466,10 +474,10 @@ function banner(show) {
   $('bNum').textContent = pad(cur); paint($('bNum'), smallFill(f));
   $('bName').textContent = ch.name;
   $('bFam').textContent = f.label; $('bFam').style.color = f.color;
-  $('bLbl').textContent = s ? (s.prog ? s.prog.p.name + ' · até ' + hhmm(s.prog.end + (lag[ch.n] || 0)) + ' · ' : 'Agora · ') + 'termina em ' + mmss(s.left) : 'Agora'; $('bLbl').style.color = f.color;
+  $('bLbl').textContent = s ? (s.prog ? pname(s.prog) + ' · até ' + hhmm(s.prog.end + (lag[ch.n] || 0)) + ' · ' : 'Agora · ') + 'termina em ' + mmss(s.left) : 'Agora'; $('bLbl').style.color = f.color;
   $('bNow').textContent = s ? title(s.it) : 'Fora do ar';
   $('bProg').style.width = s ? (100 * s.off / dur(s.it)).toFixed(1) + '%' : '0'; $('bProg').style.background = f.color;
-  $('bNext').textContent = s && s.next ? 'A seguir: ' + (s.nextProg && !s.prog ? s.nextProg.p.name + ' · ' : '') + title(s.next) : '';
+  $('bNext').textContent = s && s.next ? 'A seguir: ' + (s.nextProg && !s.prog ? pname(s.nextProg) + ' · ' : '') + title(s.next) : '';
   if (show) { $('banner').classList.add('show'); clearTimeout(banT); banT = setTimeout(() => $('banner').classList.remove('show'), 5000); }
 }
 const vid = $('vid');
@@ -609,7 +617,7 @@ function timeline(ch, a, b) {
   const L = lag[ch.n] || 0, out = []; let t = a - L, g = 0;
   while (t < b - L && g++ < 300) {
     const w = where(ch, t); if (!w) break;
-    const pk = w.prog ? w.prog.p.name + '@' + w.prog.start : '', last = out[out.length - 1];
+    const pk = w.prog ? pname(w.prog) + '@' + w.prog.start : '', last = out[out.length - 1];
     if (pk && last && last.pk === pk) last.b = w.end + L;
     else out.push({ a: w.start + L, b: w.end + L, it: w.its[w.i], prog: w.prog, pk: pk });
     t = Math.max(w.end, t + 1000) + 1;
@@ -631,7 +639,7 @@ function renderGuide(keep) {
     else {
       track = '<div class="track">' + bl.map(x => {
         const a = Math.max(x.a, t0), b = Math.min(x.b, t1), isNow = x.a <= now && now < x.b;
-        const nm = x.prog ? x.prog.p.name : title(x.it);
+        const nm = x.prog ? pname(x.prog) : title(x.it);
         const wp = 100 * (b - a) / SPAN;
         const cls = 'blk' + (x.prog ? ' prog' : '') + (isNow ? ' now' : '') + (x.b <= now ? ' past' : '') + (wp < 6 ? ' thin' : '');
         const st = 'left:' + pct(a) + ';width:' + (100 * (b - a) / SPAN).toFixed(3) + '%' + (x.prog ? ';box-shadow:inset .5vh 0 0 ' + f.color + ',inset -.25vh 0 0 #0E0712' : '');
@@ -647,9 +655,9 @@ function renderGuide(keep) {
   const w = where(ch, tnow(ch));
   if (!w) det = '<span class="k" style="color:' + f.color + '">CH ' + pad(sel) + '</span><span class="v">' + esc(ch.name) + ' · fora do ar</span>';
   else {
-    det = '<span class="k" style="color:' + f.color + '">AGORA</span><span class="v now">' + esc(title(w.its[w.i])) + (w.prog ? ' · ' + esc(w.prog.p.name) : '') + ' · termina em ' + mmss((w.end - tnow(ch)) / 1000) + '</span>';
+    det = '<span class="k" style="color:' + f.color + '">AGORA</span><span class="v now">' + esc(title(w.its[w.i])) + (w.prog ? ' · ' + esc(pname(w.prog)) : '') + ' · termina em ' + mmss((w.end - tnow(ch)) / 1000) + '</span>';
     let t = w.end + 500;
-    for (let n = 0; n < 3; n++) { const x = where(ch, t); if (!x) break; det += '<span class="k">' + hhmm(x.start + L) + '</span><span class="v">' + esc(title(x.its[x.i])) + (x.prog ? ' · ' + esc(x.prog.p.name) : '') + '</span>'; t = x.end + 500; }
+    for (let n = 0; n < 3; n++) { const x = where(ch, t); if (!x) break; det += '<span class="k">' + hhmm(x.start + L) + '</span><span class="v">' + esc(title(x.its[x.i])) + (x.prog ? ' · ' + esc(pname(x.prog)) : '') + '</span>'; t = x.end + 500; }
   }
   $('gdet').innerHTML = det;
   if (keep) { $('rows').scrollTop = sc; return; }
@@ -859,7 +867,7 @@ setInterval(() => {
   grab();
 }, 1000);
 setMute(muted); banner(false); if (dbgOn) dbgShow();
-if (dbgOn) window.mzDbg = { tune: tune, dur: dur, yt: () => yt, sync: sync, slot: () => slot(chans[cur]), title: title, lag: lag, ch: () => chans[cur] };
+if (dbgOn) window.mzDbg = { chans: () => chans, progItems: progItems, edOf: edOf, tune: tune, dur: dur, yt: () => yt, sync: sync, slot: () => slot(chans[cur]), title: title, lag: lag, ch: () => chans[cur] };
 loadGrade().then(g => { chans = build(g); if (cur >= chans.length) cur = 0; banner(false); if (on) tune(); prefetch(); });
 }
 </script>
