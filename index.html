@@ -170,6 +170,7 @@ body.win #msg .bars2{height:12%}
   </div>
   <div id="screen">
   <div id="yt"></div>
+  <div id="yt2"></div>
   <video id="vid" playsinline></video>
   <canvas id="static" width="160" height="90"></canvas>
   <div id="tuning"><div class="pill" id="tuPill"></div><div class="tl" id="tuLbl">Sintonizando</div><div class="tt" id="tuTitle"></div><div class="tb"><i id="tuBar"></i></div></div>
@@ -453,8 +454,22 @@ function tune() {
   const s = slot(ch);
   effEnd = s ? tnow(ch) + s.left * 1000 : 0;
   if (!s) { if (ytReady) yt.stopVideo(); vid.pause(); staticOff(); curKey = null; showOff(ch); return; }
+  const k = key(s.it);
+  // o próximo vídeo já está carregado no player reserva: troca de lugar, sem "Sintonizando"
+  if (s.it.yt && ytReady && spareReady && preKey === k && preReady && s.off < 5) {
+    const old = yt; yt = spare; spare = old; curKey = k; preKey = null; preReady = false;
+    try { old.stopVideo(); } catch (e) {}
+    old.getIframe().style.opacity = '0'; old.getIframe().style.pointerEvents = 'none'; old.mute();
+    yt.getIframe().style.opacity = '1'; yt.getIframe().style.display = 'block';
+    vid.pause(); vid.style.display = 'none'; hideMsg();
+    if (muted) yt.mute(); else yt.unMute();
+    if (s.off > 1) yt.seekTo(s.off, true);
+    played = false; ytAt = Date.now(); ytSt = -1; yt.playVideo(); dlog('troca instantânea para ' + s.it.yt);
+    return;
+  }
+  if (preKey && preKey !== k && spareReady) { try { spare.stopVideo(); } catch (e) {} preKey = null; preReady = false; }
   hideMsg(); tuning(ch, s); staticOn();
-  const k = key(s.it); curKey = k;
+  curKey = k;
   if (s.it.yt) {
     vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
     if (ytReady) { ytFrame(true); played = false; dlog('carrega ' + s.it.yt + ' em ' + Math.floor(s.off) + 's'); ytAt = Date.now(); ytSt = -1; yt.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off), suggestedQuality: isTV ? 'hd720' : 'default' }); if (muted) yt.mute(); else yt.unMute(); }
@@ -472,14 +487,31 @@ vid.addEventListener('playing', staticOff);
 vid.addEventListener('ended', onEnded);
 vid.addEventListener('error', () => { if (vid.getAttribute('src')) fail(); });
 
+// Dois players do YouTube: o que está na tela e um reserva, escondido, que carrega o próximo
+// vídeo do canal uns segundos antes do atual acabar. Na hora da troca, eles trocam de lugar.
+let spare = null, spareReady = false, preKey = null, preReady = false;
+const PVARS = { autoplay: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0, cc_load_policy: 0, modestbranding: 1 };
+function spareEvent(e) {
+  if (e.data === 1 && preKey && !preReady) { spare.pauseVideo(); spare.seekTo(0, true); preReady = true; dlog('próximo vídeo pronto'); }
+}
 window.onYouTubeIframeAPIReady = () => {
+  spare = new YT.Player('yt2', { width: '100%', height: '100%', playerVars: PVARS, events: {
+    onReady: () => { spareReady = true; const f = spare.getIframe(); f.style.opacity = '0'; f.style.pointerEvents = 'none'; spare.mute(); sizeYT(); },
+    onStateChange: e => { if (e.target === yt) mainEvent(e); else spareEvent(e); },
+    onError: e => { if (e.target === yt) mainError(e); else { preKey = null; preReady = false; } }
+  } });
   yt = new YT.Player('yt', {
     width: '100%', height: '100%',
-    playerVars: { autoplay: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0, cc_load_policy: 0, modestbranding: 1 },
+    playerVars: PVARS,
     events: {
       onReady: () => { ytReady = true; sizeYT(); if (on) tune(); },
-      onError: e => { dlog('ERRO do YouTube ' + e.data); if (pendingPl) { pendingPl = null; tune(); } else fail(); },
-      onStateChange: e => {
+      onError: e => { if (e.target === yt) mainError(e); else { preKey = null; preReady = false; } },
+      onStateChange: e => { if (e.target === yt) mainEvent(e); else spareEvent(e); }
+    }
+  });
+};
+function mainError(e) { dlog('ERRO do YouTube ' + e.data); if (pendingPl) { pendingPl = null; tune(); } else fail(); }
+function mainEvent(e) {{
         if (pendingPl) {
           const l = yt.getPlaylist();
           if (l && l.length) { plCache[pendingPl] = { ids: l, at: Date.now() }; save('tv-pl', plCache); pendingPl = null; clearTimeout(plTimer); yt.stopVideo(); tune(); prefetch(); }
@@ -498,10 +530,7 @@ window.onYouTubeIframeAPIReady = () => {
           const d = yt.getDuration(); if (curKey && d) { info[curKey] = Object.assign({}, info[curKey], { d: d }); save('tv-info', info); }
           onEnded();
         }
-      }
-    }
-  });
-};
+}}
 
 // ---------- guia ----------
 let guideOpen = false, sel = 0;
@@ -556,6 +585,7 @@ function step(d) {
   const ch = chans[cur], s = slot(ch);
   osd(); banner(true); skin(ch);
   if (s) { hideMsg(); tuning(ch, s); staticOn(); if (ytReady) { dlog('zapping: pausa'); yt.pauseVideo(); } vid.pause(); }
+  if (preKey && spareReady) { try { spare.stopVideo(); } catch (e) {} preKey = null; preReady = false; }
   zapping = true; clearTimeout(zapT); zapT = setTimeout(tune, 350);
 }
 function setMute(m) { muted = m; save('tv-mute', m); vid.muted = m; if (ytReady) { if (m) yt.mute(); else yt.unMute(); } $('mMute').textContent = m ? 'Ligar som' : 'Tirar som'; }
@@ -591,7 +621,7 @@ function tvMode() { setMode(false); if (!isFull()) full(); }
 // para ela se o player do YouTube roubar.
 function grab() { const s = $('shield'); if (on && document.activeElement !== s) { try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); } } }
 window.addEventListener('blur', () => setTimeout(grab, 150));
-function power(mouse) { if (on) return; on = true; clearInterval(pTimer); $('power').style.display = 'none'; document.activeElement && document.activeElement.blur && document.activeElement.blur(); if (mouse && canWin()) setMode(true); else tvMode(); setMute(muted); tune(); grab(); }
+function power(mouse) { if (on) return; on = true; clearInterval(pTimer); $('power').style.display = 'none'; document.activeElement && document.activeElement.blur && document.activeElement.blur(); if (canWin()) setMode(true); else tvMode(); setMute(muted); tune(); grab(); }
 $('power').onclick = e => power(e.detail > 0);
 const onFull = () => { if (!on) return; if (isFull()) setMode(false); else if (lastInput === 'mouse') setMode(true); };
 document.addEventListener('fullscreenchange', onFull); document.addEventListener('webkitfullscreenchange', onFull);
@@ -642,8 +672,21 @@ let lastProg = '';
 const STEPS = [1280, 854, 640];
 let qIdx = +load('tv-q', isTV ? 0 : -1); if (qIdx >= STEPS.length) qIdx = STEPS.length - 1;
 let stalls = [];
+function preload() {
+  if (!on || !ytReady || !spareReady || zapping || !curKey || curKey.indexOf('yt:') || ytSt !== 1) return;
+  const ch = chans[cur], s = slot(ch);
+  if (!s || key(s.it) !== curKey || s.left > 10 || s.left < 2) return;
+  const n = slot(ch, tnow(ch) + s.left * 1000 + 500);
+  if (!n || !n.it.yt) return;
+  const k = key(n.it); if (preKey === k || k === curKey) return;
+  preKey = k; preReady = false;
+  spare.mute(); spare.loadVideoById({ videoId: n.it.yt, startSeconds: 0, suggestedQuality: isTV ? 'hd720' : 'default' });
+  dlog('pré-carregando o próximo: ' + n.it.yt);
+}
 function sizeYT() {
-  const f = ytReady && yt.getIframe && yt.getIframe(); if (!f) return;
+  [yt, spare].forEach(p => { try { const f = p && p.getIframe && p.getIframe(); if (f) sizeOne(f); } catch (e) {} });
+}
+function sizeOne(f) {
   const W = $('screen').clientWidth, H = $('screen').clientHeight, phys = W * (window.devicePixelRatio || 1);
   const tw = qIdx >= 0 ? STEPS[qIdx] : 0, k = tw && phys > tw ? phys / tw : 1;
   f.style.inset = 'auto'; f.style.left = '0'; f.style.top = '0';
@@ -693,7 +736,7 @@ const progKey = () => { const pa = progAt(chans[cur], tnow(chans[cur])); return 
 setInterval(() => {
   if (!on) return;
   const k = progKey(); if (k !== lastProg) { lastProg = k; tune(); return; }
-  watchdog();
+  watchdog(); preload();
   if ($('banner').classList.contains('show') || win) banner(false);
   if (guideOpen) renderGuide(); else if (win) renderGuide(true);
   $('tClock').textContent = hhmm(Date.now());
