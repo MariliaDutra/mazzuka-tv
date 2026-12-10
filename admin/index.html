@@ -437,11 +437,23 @@ function renderConta(m) {
     '<div class="card"><h3>Espaço no R2 (vídeos próprios)</h3><div class="row"><b class="grow">' + Number(r.gb_usados).toFixed(2) + ' GB de ' + r.gb_limite + ' GB</b><span class="muted small">' + r.arquivos + ' arquivo' + (r.arquivos == 1 ? '' : 's') + '</span></div>' +
     '<div class="bar" style="height:10px"><i style="width:' + Math.max(pct, 1) + '%;background:' + (warn ? 'var(--bad)' : 'var(--ok)') + '"></i></div>' +
     '<p class="muted small">' + (warn ? 'Atenção: acima de 10 GB a Cloudflare cobra. ' : '') + 'A conta soma os arquivos cadastrados nos canais. Para subir arquivos, use o painel da Cloudflare (bucket mazzuka-tv) e depois cole a pasta e o nome aqui no canal.</p></div>' +
+    '<div class="card"><h3>Chave do R2 (para o Claude subir vídeos)</h3><p class="muted small" id="r2St" style="margin-top:0">Conferindo…</p>' +
+    '<div class="row"><input type="text" id="r2Acc" placeholder="Account ID" class="grow" autocomplete="off"><input type="text" id="r2Key" placeholder="Access Key ID" class="grow" autocomplete="off"><input type="password" id="r2Sec" placeholder="Secret Access Key" class="grow" autocomplete="new-password"><button class="btn pri" id="r2Go">Salvar chave</button></div>' +
+    '<p class="muted small">A chave fica guardada só no banco da TV e não aparece de novo aqui nem na conversa. Para trocar, é só salvar outra por cima.</p></div>' +
     '<div class="card"><h3>Trocar a senha</h3><div class="row"><input type="password" id="np1" placeholder="Senha nova (pelo menos 10 letras)" class="grow" autocomplete="new-password"><input type="password" id="np2" placeholder="Repita" class="grow" autocomplete="new-password"><button class="btn pri" id="npGo">Trocar</button></div>' +
     '<p class="muted small">Ao trocar, os outros aparelhos onde você entrou saem sozinhos.</p></div>' +
     '<div class="card"><button class="btn danger" id="out">Sair deste aparelho</button></div>';
   $('npGo').onclick = async () => { if ($('np1').value !== $('np2').value) return toast('As duas senhas não batem', true); if (await act('senha', { nova: $('np1').value }, 'Senha trocada')) { $('np1').value = $('np2').value = ''; } };
   $('out').onclick = async () => { await act('sair'); logout(); };
+  const r2s = async () => { try { const r = await rpc('mazzuka_r2_chave', { token: token, dados: { acao: 'status' } }); $('r2St').innerHTML = r && r.tem ? '✓ Chave salva (conta ' + esc(r.conta || '') + '). O Claude já pode subir vídeos.' : 'Ainda sem chave. Crie na Cloudflare (R2 → Manage API tokens → Object Read & Write no bucket mazzuka-tv) e cole os três valores abaixo.'; } catch (e) { $('r2St').textContent = 'Não consegui conferir agora.'; } };
+  r2s();
+  $('r2Go').onclick = async () => {
+    try {
+      const r = await rpc('mazzuka_r2_chave', { token: token, dados: { account: $('r2Acc').value, key_id: $('r2Key').value, secret: $('r2Sec').value } });
+      if (r.erro) return toast(r.erro === 'login' ? 'Entre de novo.' : r.erro, true);
+      $('r2Acc').value = $('r2Key').value = $('r2Sec').value = ''; toast('Chave do R2 salva'); r2s();
+    } catch (e) { toast('Não consegui salvar. Tente de novo.', true); }
+  };
 }
 
 start();
