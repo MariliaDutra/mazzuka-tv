@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mazzuka TV · Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0E0712;--card:#1E1226;--card2:#160B1C;--line:rgba(255,255,255,.1);--ink:#F6EEF8;--mute:#B9A6C2;--pink:#FF2E93;--ok:#4ADE80;--bad:#F87171}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.disp{font-family:'Archivo Black',Inter,sans-serif;letter-spacing:.02em}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:14px 20px;background:rgba(14,7,18,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+header .logo{font-size:20px;color:var(--pink)}
+header .logo small{font-family:Inter;font-weight:800;font-size:12px;color:var(--mute);margin-left:6px}
+nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+nav button{background:none;border:0;padding:8px 14px;border-radius:99px;color:var(--mute);font-weight:600;cursor:pointer}
+nav button.on{background:var(--card);color:var(--ink)}
+main{max-width:1100px;margin:0 auto;padding:20px}
+h2{margin:6px 0 14px;font-size:22px}
+h3{margin:0 0 10px;font-size:17px}
+.muted{color:var(--mute)}
+.small{font-size:13px}
+.card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.btn{background:#2E1A38;border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#3A2246}
+.btn.pri{background:var(--pink);border-color:var(--pink);color:#fff}
+.btn.pri:hover{background:#ff4fa4}
+.btn.danger{color:var(--bad)}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:default}
+a.btn{color:var(--ink);text-decoration:none}
+input[type=text],input[type=password],input[type=time],input[type=number],select,textarea{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--pink);outline-offset:0}
+.num{font-family:'Archivo Black';font-size:30px;line-height:1;min-width:52px}
+.fam{font-size:11px;font-weight:800;letter-spacing:.08em}
+.sw{position:relative;width:46px;height:26px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#3A2A40;border-radius:99px;cursor:pointer;transition:.2s}
+.sw span::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+span{background:var(--ok)}
+.sw input:checked+span::after{left:23px}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;border-radius:9px}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#2E1A38}
+.chip.ok{color:var(--ok)} .chip.bad{color:var(--bad)}
+.list{display:flex;flex-direction:column;gap:6px}
+.item{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--card2);border-radius:10px}
+.item.off{opacity:.5}
+.item .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .d{color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px}
+.days{display:flex;gap:4px;flex-wrap:wrap}
+.days label{cursor:pointer}
+.days input{display:none}
+.days span{display:inline-block;padding:5px 9px;border-radius:8px;background:var(--card2);font-size:13px;font-weight:600;color:var(--mute)}
+.days input:checked+span{background:var(--pink);color:#fff}
+.slot{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px;background:var(--card2);border-radius:10px;margin-bottom:6px}
+.slot .times{display:flex;gap:6px;align-items:center}
+.slot .times input{width:130px}
+#login{max-width:380px;margin:12vh auto;text-align:center}
+#login .disp{font-size:34px;color:var(--pink)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2E1A38;border:1px solid var(--line);padding:10px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.3s;pointer-events:none;z-index:20;max-width:90vw}
+#toast.show{opacity:1}
+#toast.err{border-color:var(--bad);color:#ffd2d2}
+.back{background:none;border:0;color:var(--mute);cursor:pointer;padding:0;margin-bottom:10px;font-weight:600}
+.log{font-size:13px;color:var(--mute);margin-top:8px;white-space:pre-wrap}
+#ytcheck{position:fixed;left:-9999px;top:0;width:320px;height:180px}
+@media (max-width:640px){header{flex-wrap:wrap}nav{margin-left:0}main{padding:14px}.slot{grid-template-columns:1fr}.item{flex-wrap:wrap}.item .t{flex-basis:calc(100% - 60px);white-space:normal}}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <div class="disp">MAZZUKA TV</div>
+  <p class="muted">Área de administração</p>
+  <form id="fLogin" class="card">
+    <input type="password" id="pw" placeholder="Senha" autocomplete="current-password" required>
+    <div style="height:10px"></div>
+    <button class="btn pri" style="width:100%">Entrar</button>
+    <div class="log" id="loginMsg"></div>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="logo disp">MAZZUKA TV<small>ADMIN</small></div>
+    <nav>
+      <button data-tab="canais" class="on">Canais</button>
+      <button data-tab="programas">Programas</button>
+      <button data-tab="conta">Conta</button>
+      <a class="btn sm" href="/" target="_blank" style="text-decoration:none">Abrir a TV ↗</a>
+    </nav>
+  </header>
+  <main id="main"></main>
+</div>
+<div id="toast"></div>
+<div id="ytcheck"><div id="ytc"></div></div>
+
+<script>
+'use strict';
+const SB = 'https://xuohnhiztrhxvpgiouvi.supabase.co/rest/v1/rpc/';
+const KEY = 'sb_publishable_Z6ppaISehrCvgStaQfO1UA_5Oq3gNlU';
+const R2 = 'https://pub-6586f0650dca4b77a2bbb3de096c38ac.r2.dev/';
+const FAM = { drag: ['Drag', '#FF6FB4'], palco: ['Palco', '#F5C451'], carnaval: ['Carnaval', '#FF5A5F'], pista: ['Pista', '#A78BFA'], vhs: ['VHS · anos 90', '#9CA3AF'] };
+const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hm = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + 'h' + String(m).padStart(2, '0') : m + ' min'; };
+const mmss = s => { if (!s) return '—'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const pad = n => String(n).padStart(2, '0');
+
+let token = localStorage.getItem('mz-admin') || '';
+let D = null, tab = 'canais', view = null;
+
+function toast(m, err) { const t = $('toast'); t.textContent = m; t.className = 'show' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 3200); }
+async function rpc(fn, body) {
+  const r = await fetch(SB + fn, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('Erro ' + r.status);
+  return r.json();
+}
+async function api(acao, dados) {
+  const r = await rpc('mazzuka_admin', { token: token, acao: acao, dados: dados || {} });
+  if (r && r.erro === 'login') { logout(true); throw new Error('Entre de novo.'); }
+  if (r && r.erro) throw new Error(r.erro);
+  return r;
+}
+async function act(acao, dados, ok) { try { const r = await api(acao, dados); if (ok) toast(ok); return r; } catch (e) { toast(e.message, true); return null; } }
+
+// ---------- login ----------
+$('fLogin').onsubmit = async e => {
+  e.preventDefault(); $('loginMsg').textContent = 'Entrando...';
+  try {
+    const r = await rpc('mazzuka_login', { senha: $('pw').value });
+    if (r.erro) { $('loginMsg').textContent = r.erro; return; }
+    token = r.token; localStorage.setItem('mz-admin', token); $('pw').value = ''; $('loginMsg').textContent = ''; start();
+  } catch (x) { $('loginMsg').textContent = 'Não consegui falar com o banco. Tente de novo.'; }
+};
+function logout(expired) { token = ''; localStorage.removeItem('mz-admin'); $('app').hidden = true; $('login').hidden = false; if (expired) $('loginMsg').textContent = 'Sua sessão acabou. Entre de novo.'; }
+async function start() {
+  if (!token) { $('login').hidden = false; return; }
+  try { D = await api('resumo'); } catch (e) { return; }
+  $('login').hidden = true; $('app').hidden = false; render();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; view = null; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b)); render(); });
+async function reload() { const r = await act('resumo'); if (r) { D = r; render(); } }
+
+function render() {
+  const m = $('main');
+  if (view && view.type === 'canal') return renderCanal(m, view.id);
+  if (view && view.type === 'programa') return renderPrograma(m, view.key);
+  if (tab === 'canais') renderCanais(m);
+  else if (tab === 'programas') renderProgramas(m);
+  else renderConta(m);
+}
+
+// ---------- canais ----------
+function famSel(v, id) { return '<select data-fam="' + id + '">' + Object.keys(FAM).map(k => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + FAM[k][0] + '</option>').join('') + '</select>'; }
+function renderCanais(m) {
+  const on = D.canais.filter(c => c.ativo).length;
+  m.innerHTML = '<div class="row"><h2 class="grow">Canais <span class="muted small">' + on + ' ligados de ' + D.canais.length + '</span></h2><button class="btn" id="newCh">+ Novo canal</button></div>' +
+    '<p class="muted small">A TV só mostra os canais ligados. Meta: pelo menos 2 horas de vídeo por canal.</p>' +
+    '<div class="grid">' + D.canais.map(c => {
+      const f = FAM[c.familia] || FAM.drag, pct = Math.min(100, c.segundos / 72), ok = c.segundos >= 7200;
+      return '<div class="card"><div class="row"><span class="num" style="color:' + f[1] + '">' + pad(c.numero) + '</span>' +
+        '<div class="grow"><b>' + esc(c.nome) + '</b><div class="fam" style="color:' + f[1] + '">' + f[0].toUpperCase() + '</div></div>' +
+        '<label class="sw" title="Ligar ou desligar na TV"><input type="checkbox" data-on="' + c.id + '"' + (c.ativo ? ' checked' : '') + '><span></span></label></div>' +
+        '<div class="small muted" style="margin-top:10px">' + c.videos + ' vídeos · ' + hm(c.segundos) + (ok ? '' : ' · <span style="color:#F5C451">abaixo de 2h</span>') + '</div>' +
+        '<div class="bar"><i style="width:' + pct + '%;background:' + f[1] + '"></i></div>' +
+        '<div class="row" style="margin-top:12px"><button class="btn sm" data-open="' + c.id + '">Vídeos e ajustes</button></div></div>';
+    }).join('') + '</div>';
+  m.querySelectorAll('[data-on]').forEach(i => i.onchange = async () => {
+    const c = D.canais.find(x => x.id == i.dataset.on);
+    const r = await act('canal_salvar', { id: c.id, ativo: i.checked }, c.nome + (i.checked ? ' ligado' : ' desligado'));
+    if (r) c.ativo = i.checked; else i.checked = !i.checked;
+    renderCanais(m);
+  });
+  m.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { view = { type: 'canal', id: +b.dataset.open }; render(); });
+  $('newCh').onclick = async () => {
+    const nome = prompt('Nome do novo canal:'); if (!nome) return;
+    const livre = Math.max(0, ...D.canais.map(c => c.numero)) + 1;
+    const numero = +prompt('Número do canal:', livre); if (!numero) return;
+    if (D.canais.some(c => c.numero === numero)) return toast('Já existe o canal ' + numero, true);
+    const r = await act('canal_criar', { nome: nome, numero: numero, familia: 'drag' }, 'Canal criado (desligado)');
+    if (r) { await reload(); view = { type: 'canal', id: r.id }; render(); }
+  };
+}
+
+async function renderCanal(m, id) {
+  const c = D.canais.find(x => x.id === id); if (!c) { view = null; return render(); }
+  const f = FAM[c.familia] || FAM.drag;
+  m.innerHTML = '<button class="back" id="bk">← Canais</button>' +
+    '<div class="card"><div class="row"><span class="num" style="color:' + f[1] + '">' + pad(c.numero) + '</span>' +
+    '<input type="text" id="cNome" class="grow" value="' + esc(c.nome) + '" style="max-width:360px">' + famSel(c.familia, c.id) +
+    '<label class="row small"><input type="checkbox" id="cEmb"' + (c.embaralhar ? ' checked' : '') + '> embaralhar</label>' +
+    '<label class="row small"><span class="sw"><input type="checkbox" id="cOn"' + (c.ativo ? ' checked' : '') + '><span></span></span> ligado na TV</label>' +
+    '<button class="btn pri sm" id="cSave">Salvar</button></div></div>' +
+    addBox('Adicionar vídeos ao canal') +
+    '<div class="card"><h3>Vídeos <span class="muted small" id="vCount"></span></h3><div class="list" id="vList"><div class="muted">Carregando...</div></div></div>';
+  $('bk').onclick = () => { view = null; reload(); };
+  $('cSave').onclick = async () => {
+    const r = await act('canal_salvar', { id: id, nome: $('cNome').value, familia: m.querySelector('[data-fam]').value, embaralhar: $('cEmb').checked, ativo: $('cOn').checked }, 'Canal salvo');
+    if (r) { const x = await act('resumo'); if (x) D = x; }
+  };
+  wireAdd(async it => act('video_add', Object.assign({ canal_id: id }, it)), () => loadVideos(id));
+  loadVideos(id);
+}
+async function loadVideos(id) {
+  const vs = await act('videos', { canal_id: id }); if (!vs) return;
+  const ok = vs.filter(v => v.status === 'ok');
+  $('vCount').textContent = ok.length + ' no ar · ' + hm(ok.reduce((s, v) => s + (v.duracao_seg || 240), 0)) + (vs.length > ok.length ? ' · ' + (vs.length - ok.length) + ' fora' : '');
+  $('vList').innerHTML = vs.length ? vs.map(v => itemHtml(v)).join('') : '<div class="muted">Nenhum vídeo ainda.</div>';
+  wireItems($('vList'), vs, 'video', () => loadVideos(id));
+}
+
+// item de vídeo (canal ou programa)
+function itemHtml(v) {
+  const off = v.status !== 'ok', link = v.youtube_id ? 'https://youtu.be/' + v.youtube_id : v.url;
+  return '<div class="item' + (off ? ' off' : '') + '" data-id="' + v.id + '">' +
+    '<a href="' + esc(link) + '" target="_blank" rel="noopener" title="Abrir" style="color:var(--mute);text-decoration:none">' + (v.youtube_id ? '▶' : '☁') + '</a>' +
+    '<span class="t" title="' + esc(v.titulo) + '">' + esc(v.titulo || v.youtube_id || v.url) + '</span>' +
+    (off ? '<span class="chip bad">' + esc(v.status) + '</span>' : '') +
+    '<span class="d">' + mmss(v.duracao_seg) + '</span>' +
+    '<button class="btn sm" data-a="ren">Renomear</button>' +
+    '<button class="btn sm" data-a="tog">' + (off ? 'Reativar' : 'Tirar do ar') + '</button>' +
+    '<button class="btn sm danger" data-a="del">Apagar</button></div>';
+}
+function wireItems(box, vs, kind, done) {
+  box.querySelectorAll('.item').forEach(el => {
+    const v = vs.find(x => x.id == el.dataset.id);
+    const sv = kind === 'video' ? 'video_salvar' : 'programa_item_salvar', dl = kind === 'video' ? 'video_apagar' : 'programa_item_apagar';
+    el.querySelector('[data-a=ren]').onclick = async () => { const t = prompt('Título:', v.titulo || ''); if (t && t !== v.titulo && await act(sv, { id: v.id, titulo: t }, 'Título salvo')) done(); };
+    el.querySelector('[data-a=tog]').onclick = async () => { if (await act(sv, { id: v.id, status: v.status === 'ok' ? 'bloqueado' : 'ok' }, v.status === 'ok' ? 'Tirado do ar' : 'Voltou para o ar')) done(); };
+    el.querySelector('[data-a=del]').onclick = async () => { if (confirm('Apagar "' + (v.titulo || v.youtube_id) + '"? Não dá para desfazer.') && await act(dl, { id: v.id }, 'Apagado')) done(); };
+  });
+}
+
+// ---------- adicionar vídeos (YouTube ou R2) ----------
+function addBox(title) {
+  return '<div class="card"><h3>' + title + '</h3>' +
+    '<p class="muted small">Cole um ou mais links do YouTube (um por linha). A página confere se o vídeo pode tocar fora do YouTube e pega o título e a duração sozinha. Para arquivos do R2, escreva a pasta e o nome do arquivo, por exemplo <b>broadway/patti-lupone.mp4</b>.</p>' +
+    '<textarea id="addTxt" placeholder="https://youtu.be/...\nhttps://www.youtube.com/watch?v=...\nbroadway/meu-video.mp4"></textarea>' +
+    '<div class="row" style="margin-top:10px"><button class="btn pri" id="addGo">Conferir e adicionar</button><span class="muted small" id="addSt"></span></div>' +
+    '<div class="log" id="addLog"></div></div>';
+}
+function ytId(s) {
+  s = s.trim(); if (/^[\w-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/); return m ? m[1] : null;
+}
+function wireAdd(save, done) {
+  $('addGo').onclick = async () => {
+    const lines = $('addTxt').value.split(/\n+/).map(s => s.trim()).filter(Boolean); if (!lines.length) return;
+    $('addGo').disabled = true; const log = $('addLog'); log.textContent = ''; let n = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i]; $('addSt').textContent = 'Conferindo ' + (i + 1) + ' de ' + lines.length + '...';
+      const id = ytId(l); let it, msg;
+      if (id) {
+        const r = await checkYT(id);
+        if (!r.ok) { log.textContent += '✗ ' + l + ' · ' + r.erro + '\n'; continue; }
+        it = { youtube_id: id, titulo: r.titulo, duracao_seg: Math.round(r.d) || '' }; msg = r.titulo + ' (' + mmss(r.d) + ')';
+      } else if (/\.(mp4|webm|m4v|mov)$/i.test(l)) {
+        const url = /^https?:/.test(l) ? l : R2 + l.replace(/^\/+/, '');
+        const r = await checkFile(url);
+        if (!r.ok) { log.textContent += '✗ ' + l + ' · não achei o arquivo no R2 (confira a pasta e o nome)\n'; continue; }
+        const nome = decodeURIComponent(url.split('/').pop()).replace(/\.\w+$/, '').replace(/[-_]+/g, ' ');
+        it = { url: url, titulo: nome, duracao_seg: Math.round(r.d), tamanho_bytes: r.size || '' }; msg = nome + ' (' + mmss(r.d) + ')';
+      } else { log.textContent += '✗ ' + l + ' · não parece um link do YouTube nem um arquivo .mp4\n'; continue; }
+      const s = await save(it);
+      if (s) { n++; log.textContent += '✓ ' + msg + '\n'; } else log.textContent += '✗ ' + l + ' · não gravou (veja o aviso)\n';
+    }
+    $('addSt').textContent = n ? n + ' adicionado' + (n > 1 ? 's' : '') : 'Nada adicionado';
+    $('addGo').disabled = false; if (n) { $('addTxt').value = ''; done(); const x = await act('resumo'); if (x) D = x; }
+  };
+}
+// confere no player do YouTube (o mesmo que a TV usa): título, duração e se pode tocar fora do YouTube
+let ytP = null, ytWait = null;
+function ytApi() {
+  return new Promise(res => {
+    if (ytP) return res(ytP);
+    window.onYouTubeIframeAPIReady = () => { ytP = new YT.Player('ytc', { width: 320, height: 180, playerVars: { autoplay: 1, controls: 0, mute: 1, playsinline: 1 }, events: {
+      onReady: () => res(ytP),
+      onStateChange: e => { if (e.data === 1 && ytWait) { const d = ytP.getDuration(), t = (ytP.getVideoData() || {}).title; ytP.stopVideo(); const w = ytWait; ytWait = null; w({ ok: true, d: d, titulo: t }); } },
+      onError: e => { if (ytWait) { const w = ytWait; ytWait = null; w({ ok: false, erro: e.data === 101 || e.data === 150 ? 'o dono não deixa tocar fora do YouTube' : e.data === 100 ? 'vídeo removido ou privado' : 'erro ' + e.data + ' do YouTube' }); } }
+    } }); };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+  });
+}
+async function checkYT(id) {
+  const p = await ytApi();
+  return new Promise(res => {
+    const to = setTimeout(() => { if (ytWait) { ytWait = null; res({ ok: false, erro: 'o YouTube não respondeu (tente de novo)' }); } }, 20000);
+    ytWait = r => { clearTimeout(to); res(r); };
+    p.mute(); p.loadVideoById(id);
+  });
+}
+function checkFile(url) {
+  return new Promise(res => {
+    const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
+    const to = setTimeout(() => res({ ok: false }), 20000);
+    v.onloadedmetadata = async () => { clearTimeout(to); let size = 0; try { const h = await fetch(url, { method: 'HEAD' }); size = +h.headers.get('content-length') || 0; } catch (e) {} res({ ok: true, d: v.duration, size: size }); };
+    v.onerror = () => { clearTimeout(to); res({ ok: false }); };
+    v.src = url;
+  });
+}
+
+// ---------- programas ----------
+function groups() {
+  const g = {};
+  D.programas.forEach(p => { const k = p.canal_id + '|' + p.nome; (g[k] = g[k] || { key: k, canal_id: p.canal_id, nome: p.nome, lines: [] }).lines.push(p); });
+  return Object.values(g);
+}
+const chOf = id => D.canais.find(c => c.id === id) || { numero: 0, nome: '?', familia: 'drag' };
+const diasTxt = d => (d || []).length === 7 ? 'todo dia' : (d || []).slice().sort().map(x => DIAS[x]).join(', ');
+function renderProgramas(m) {
+  const gs = groups();
+  m.innerHTML = '<div class="row"><h2 class="grow">Programas e especiais</h2><button class="btn" id="newPg">+ Novo programa</button></div>' +
+    '<p class="muted small">Um programa toma conta do canal nos dias e horários dele (hora do Brasil). Fora do horário, o canal volta à grade normal.</p>' +
+    '<div class="grid">' + gs.map(g => {
+      const c = chOf(g.canal_id), f = FAM[c.familia] || FAM.drag, l0 = g.lines[0], on = g.lines.some(x => x.ativo);
+      return '<div class="card"><div class="row"><span class="fam" style="color:' + f[1] + '">CH ' + pad(c.numero) + ' · ' + esc(c.nome) + '</span></div>' +
+        '<div class="row" style="margin-top:4px"><b class="grow">' + esc(g.nome) + '</b>' + (on ? '<span class="chip ok">no ar</span>' : '<span class="chip">pausado</span>') + '</div>' +
+        '<div class="small muted" style="margin-top:6px">' + g.lines.map(x => diasTxt(x.dias) + ' · ' + x.inicio + '–' + x.fim + (x.ativo ? '' : ' (pausado)')).join('<br>') + '</div>' +
+        '<div class="small muted" style="margin-top:6px">' + l0.itens + ' vídeos · ' + hm(l0.segundos) + ' · ' + (l0.embaralhar ? 'embaralhado' : 'em ordem') + '</div>' +
+        '<div class="row" style="margin-top:12px"><button class="btn sm" data-k="' + esc(g.key) + '">Abrir</button></div></div>';
+    }).join('') + '</div>';
+  m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { view = { type: 'programa', key: b.dataset.k }; render(); });
+  $('newPg').onclick = () => newProgram(m);
+}
+function newProgram(m) {
+  m.innerHTML = '<button class="back" id="bk">← Programas</button><div class="card"><h3>Novo programa</h3>' +
+    '<div class="row"><select id="npCh" style="max-width:280px">' + D.canais.map(c => '<option value="' + c.id + '">CH ' + pad(c.numero) + ' · ' + esc(c.nome) + '</option>').join('') + '</select>' +
+    '<input type="text" id="npNome" placeholder="Nome do programa (estilo drag!)" class="grow"></div>' +
+    '<div style="margin-top:10px" class="days" id="npDias">' + DIAS.map((d, i) => '<label><input type="checkbox" value="' + i + '"><span>' + d + '</span></label>').join('') + '</div>' +
+    '<div class="row" style="margin-top:10px">das <input type="time" id="npIni" value="20:00" style="width:120px"> às <input type="time" id="npFim" value="22:00" style="width:120px">' +
+    '<label class="row small"><input type="checkbox" id="npEmb" checked> embaralhado</label></div>' +
+    '<div class="row" style="margin-top:14px"><button class="btn pri" id="npGo">Criar</button><span class="muted small">Depois de criar, adicione os vídeos.</span></div></div>';
+  $('bk').onclick = () => render();
+  $('npGo').onclick = async () => {
+    const dias = [...$('npDias').querySelectorAll('input:checked')].map(x => +x.value), nome = $('npNome').value.trim();
+    if (!nome) return toast('Dê um nome ao programa', true); if (!dias.length) return toast('Escolha pelo menos um dia', true);
+    const cid = +$('npCh').value;
+    const r = await act('programa_criar', { canal_id: cid, nome: nome, dias: dias, inicio: $('npIni').value, fim: $('npFim').value, embaralhar: $('npEmb').checked }, 'Programa criado');
+    if (r) { await reload(); view = { type: 'programa', key: cid + '|' + nome }; render(); }
+  };
+}
+function slotHtml(p) {
+  return '<div class="slot" data-pid="' + p.id + '"><label class="sw" title="No ar"><input type="checkbox" class="sOn"' + (p.ativo ? ' checked' : '') + '><span></span></label>' +
+    '<div><div class="days">' + DIAS.map((d, i) => '<label><input type="checkbox" value="' + i + '"' + ((p.dias || []).indexOf(i) >= 0 ? ' checked' : '') + '><span>' + d + '</span></label>').join('') + '</div>' +
+    '<div class="times" style="margin-top:8px">das <input type="time" class="sIni" value="' + p.inicio + '"> às <input type="time" class="sFim" value="' + p.fim + '"></div></div>' +
+    '<div class="row"><button class="btn sm pri sSave">Salvar</button><button class="btn sm danger sDel">Apagar horário</button></div></div>';
+}
+function renderPrograma(m, key) {
+  const g = groups().find(x => x.key === key); if (!g) { view = null; return render(); }
+  const c = chOf(g.canal_id), l0 = g.lines[0];
+  m.innerHTML = '<button class="back" id="bk">← Programas</button>' +
+    '<div class="card"><div class="fam" style="color:' + (FAM[c.familia] || FAM.drag)[1] + '">CH ' + pad(c.numero) + ' · ' + esc(c.nome) + '</div>' +
+    '<div class="row" style="margin-top:8px"><input type="text" id="pNome" value="' + esc(g.nome) + '" class="grow" style="max-width:420px">' +
+    '<label class="row small"><input type="checkbox" id="pEmb"' + (l0.embaralhar ? ' checked' : '') + '> embaralhado</label>' +
+    '<button class="btn pri sm" id="pSave">Salvar nome</button></div>' +
+    '<input type="text" id="pDesc" value="' + esc(l0.descricao || '') + '" placeholder="Descrição (opcional)" style="margin-top:8px"></div>' +
+    '<div class="card"><h3>Horários</h3><p class="muted small">Cada horário pode ter dias diferentes. A chavinha liga ou pausa só aquele horário.</p>' +
+    g.lines.map(slotHtml).join('') + '<button class="btn sm" id="addSlot">+ Outro horário</button></div>' +
+    addBox('Adicionar vídeos ao programa') +
+    '<div class="card"><h3>Vídeos do programa <span class="muted small" id="vCount"></span></h3><div class="list" id="vList"><div class="muted">Carregando...</div></div></div>';
+  $('bk').onclick = () => { view = null; reload(); };
+  $('pSave').onclick = async () => { const nome = $('pNome').value.trim(); if (await act('programa_salvar', { id: l0.id, nome: nome, descricao: $('pDesc').value, embaralhar: $('pEmb').checked }, 'Programa salvo')) { await reload(); view = { type: 'programa', key: g.canal_id + '|' + nome }; render(); } };
+  m.querySelectorAll('.slot').forEach(el => {
+    const id = +el.dataset.pid, get = () => ({ id: id, dias: [...el.querySelectorAll('.days input:checked')].map(x => +x.value), inicio: el.querySelector('.sIni').value, fim: el.querySelector('.sFim').value, ativo: el.querySelector('.sOn').checked });
+    el.querySelector('.sSave').onclick = async () => { const d = get(); if (!d.dias.length) return toast('Escolha pelo menos um dia', true); if (await act('programa_salvar', d, 'Horário salvo')) reload(); };
+    el.querySelector('.sOn').onchange = async () => { if (await act('programa_salvar', { id: id, ativo: el.querySelector('.sOn').checked }, el.querySelector('.sOn').checked ? 'Horário no ar' : 'Horário pausado')) reload(); };
+    el.querySelector('.sDel').onclick = async () => {
+      const last = g.lines.length === 1;
+      if (!confirm(last ? 'Este é o único horário: apagar ele apaga o programa inteiro, com a lista de vídeos. Continuar?' : 'Apagar este horário?')) return;
+      if (await act('programa_apagar', { id: id }, last ? 'Programa apagado' : 'Horário apagado')) { if (last) view = null; reload(); }
+    };
+  });
+  $('addSlot').onclick = async () => {
+    const r = await act('programa_criar', { canal_id: g.canal_id, nome: g.nome, descricao: l0.descricao, dias: l0.dias, inicio: l0.inicio, fim: l0.fim, embaralhar: l0.embaralhar }, 'Horário novo criado: ajuste os dias e a hora');
+    if (r) reload();
+  };
+  wireAdd(async it => act('programa_item_add', Object.assign({ programa_id: l0.id }, it)), () => loadItens(l0.id));
+  loadItens(l0.id);
+}
+async function loadItens(pid) {
+  const vs = await act('programa_itens', { programa_id: pid }); if (!vs) return;
+  const ok = vs.filter(v => v.status === 'ok');
+  $('vCount').textContent = ok.length + ' no ar · ' + hm(ok.reduce((s, v) => s + (v.duracao_seg || 240), 0));
+  $('vList').innerHTML = vs.length ? vs.map(itemHtml).join('') : '<div class="muted">Nenhum vídeo ainda.</div>';
+  wireItems($('vList'), vs, 'item', () => loadItens(pid));
+}
+
+// ---------- conta ----------
+function renderConta(m) {
+  const r = D.r2 || { gb_usados: 0, gb_limite: 10, arquivos: 0 }, pct = Math.min(100, 100 * r.gb_usados / r.gb_limite), warn = r.gb_usados >= 9;
+  m.innerHTML = '<h2>Conta</h2>' +
+    '<div class="card"><h3>Espaço no R2 (vídeos próprios)</h3><div class="row"><b class="grow">' + Number(r.gb_usados).toFixed(2) + ' GB de ' + r.gb_limite + ' GB</b><span class="muted small">' + r.arquivos + ' arquivo' + (r.arquivos == 1 ? '' : 's') + '</span></div>' +
+    '<div class="bar" style="height:10px"><i style="width:' + Math.max(pct, 1) + '%;background:' + (warn ? 'var(--bad)' : 'var(--ok)') + '"></i></div>' +
+    '<p class="muted small">' + (warn ? 'Atenção: acima de 10 GB a Cloudflare cobra. ' : '') + 'A conta soma os arquivos cadastrados nos canais. Para subir arquivos, use o painel da Cloudflare (bucket mazzuka-tv) e depois cole a pasta e o nome aqui no canal.</p></div>' +
+    '<div class="card"><h3>Trocar a senha</h3><div class="row"><input type="password" id="np1" placeholder="Senha nova (pelo menos 10 letras)" class="grow" autocomplete="new-password"><input type="password" id="np2" placeholder="Repita" class="grow" autocomplete="new-password"><button class="btn pri" id="npGo">Trocar</button></div>' +
+    '<p class="muted small">Ao trocar, os outros aparelhos onde você entrou saem sozinhos.</p></div>' +
+    '<div class="card"><button class="btn danger" id="out">Sair deste aparelho</button></div>';
+  $('npGo').onclick = async () => { if ($('np1').value !== $('np2').value) return toast('As duas senhas não batem', true); if (await act('senha', { nova: $('np1').value }, 'Senha trocada')) { $('np1').value = $('np2').value = ''; } };
+  $('out').onclick = async () => { await act('sair'); logout(); };
+}
+
+start();
+</script>
+</body>
+</html>
