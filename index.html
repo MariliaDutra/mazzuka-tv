@@ -344,8 +344,19 @@ function where(ch, t) {
   for (let i = 0; i < its.length; i++) { const d = dur(its[i]); if (p < d) { const st = t - p * 1000; return { its: its, i: i, off: p, start: st, end: Math.min(st + d * 1000, limit), prog: pa }; } p -= d; }
   return null;
 }
+// Atraso de cada canal: quando um vídeo termina atrasado (travou, pausou), o próximo começa do
+// começo e o canal segue uns minutos "atrasado", em vez de pular para o meio do vídeo seguinte.
+// Passou de 5 minutos de diferença, volta para o horário da grade.
+const lag = {};
+const tnow = ch => Date.now() - (lag[ch.n] || 0);
+let effEnd = 0;
+function onEnded() {
+  const ch = chans[cur];
+  if (effEnd) { let l = Date.now() - effEnd + 300; if (Math.abs(l) > 300000) l = 0; lag[ch.n] = l; dlog('fim do vídeo · atraso do canal ' + Math.round(l / 1000) + 's'); }
+  tune();
+}
 function slot(ch, t) {
-  t = t || Date.now();
+  t = t || tnow(ch);
   const w = where(ch, t); if (!w) return null;
   const it = w.its[w.i], w2 = where(ch, w.end + 500);
   return { it: it, off: w.off, left: (w.end - t) / 1000, next: w2 ? w2.its[w2.i] : null, prog: w.prog, nextProg: w2 ? w2.prog : null };
@@ -416,7 +427,7 @@ function banner(show) {
   $('bNum').textContent = pad(cur); paint($('bNum'), smallFill(f));
   $('bName').textContent = ch.name;
   $('bFam').textContent = f.label; $('bFam').style.color = f.color;
-  $('bLbl').textContent = s ? (s.prog ? s.prog.p.name + ' · até ' + hhmm(s.prog.end) + ' · ' : 'Agora · ') + 'termina em ' + mmss(s.left) : 'Agora'; $('bLbl').style.color = f.color;
+  $('bLbl').textContent = s ? (s.prog ? s.prog.p.name + ' · até ' + hhmm(s.prog.end + (lag[ch.n] || 0)) + ' · ' : 'Agora · ') + 'termina em ' + mmss(s.left) : 'Agora'; $('bLbl').style.color = f.color;
   $('bNow').textContent = s ? title(s.it) : 'Fora do ar';
   $('bProg').style.width = s ? (100 * s.off / dur(s.it)).toFixed(1) + '%' : '0'; $('bProg').style.background = f.color;
   $('bNext').textContent = s && s.next ? 'A seguir: ' + (s.nextProg && !s.prog ? s.nextProg.p.name + ' · ' : '') + title(s.next) : '';
@@ -440,6 +451,7 @@ function tune() {
     return;
   }
   const s = slot(ch);
+  effEnd = s ? tnow(ch) + s.left * 1000 : 0;
   if (!s) { if (ytReady) yt.stopVideo(); vid.pause(); staticOff(); curKey = null; showOff(ch); return; }
   hideMsg(); tuning(ch, s); staticOn();
   const k = key(s.it); curKey = k;
@@ -457,7 +469,7 @@ function tune() {
 }
 function fail() { if (curKey) bad.add(curKey); tune(); }
 vid.addEventListener('playing', staticOff);
-vid.addEventListener('ended', tune);
+vid.addEventListener('ended', onEnded);
 vid.addEventListener('error', () => { if (vid.getAttribute('src')) fail(); });
 
 window.onYouTubeIframeAPIReady = () => {
@@ -483,9 +495,7 @@ window.onYouTubeIframeAPIReady = () => {
         if (e.data !== ytSt) { ytSt = e.data; ytAt = Date.now(); }
         if (e.data === 0) {
           const d = yt.getDuration(); if (curKey && d) { info[curKey] = Object.assign({}, info[curKey], { d: d }); save('tv-info', info); }
-          const s2 = slot(chans[cur]);
-          if (s2 && key(s2.it) === curKey && s2.left > 1) { staticOn(); clearTimeout(endT); endT = setTimeout(tune, Math.min(s2.left, 30) * 1000 + 300); }
-          else tune();
+          onEnded();
         }
       }
     }
@@ -499,15 +509,15 @@ function renderGuide(keep) {
   $('clock').textContent = hhmm(now);
   const sc = $('rows').scrollTop;
   $('rows').innerHTML = chans.map((ch, i) => {
-    const f = fam(ch), isSel = i === sel, w = where(ch, now);
+    const f = fam(ch), isSel = i === sel, w = where(ch, tnow(ch));
     let cells;
     if (!w) {
       cells = '<div class="cell off"><div class="t">Fora do ar</div></div><div class="cell off"></div><div class="cell off"></div>';
     } else {
       const it = w.its[w.i], d = dur(it), w1 = where(ch, w.end + 500), w2 = w1 ? where(ch, w1.end + 500) : null;
       const pn = x => x && x.prog ? ' · ' + esc(x.prog.p.name) : '';
-      const cellOf = (x, t) => x ? '<div class="cell"><div class="h">' + hhmm(t) + pn(x) + '</div><div class="t">' + esc(title(x.its[x.i])) + '</div></div>' : '<div class="cell off"></div>';
-      cells = '<div class="cell now"><div class="h" style="color:' + f.color + '">' + (w.prog ? esc(w.prog.p.name) + ' · ' : '') + 'termina em ' + mmss((w.end - now) / 1000) + '</div><div class="t">' + esc(title(it)) + '</div><i class="bar" style="width:' + (100 * w.off / d).toFixed(1) + '%;background:' + f.color + '"></i></div>' +
+      const cellOf = (x, t) => x ? '<div class="cell"><div class="h">' + hhmm(t + (lag[ch.n] || 0)) + pn(x) + '</div><div class="t">' + esc(title(x.its[x.i])) + '</div></div>' : '<div class="cell off"></div>';
+      cells = '<div class="cell now"><div class="h" style="color:' + f.color + '">' + (w.prog ? esc(w.prog.p.name) + ' · ' : '') + 'termina em ' + mmss((w.end - tnow(ch)) / 1000) + '</div><div class="t">' + esc(title(it)) + '</div><i class="bar" style="width:' + (100 * w.off / d).toFixed(1) + '%;background:' + f.color + '"></i></div>' +
         cellOf(w1, w.end) + cellOf(w2, w1 ? w1.end : 0);
     }
     return '<div class="row' + (i === cur ? ' cur' : '') + '" data-i="' + i + '" style="' + (isSel ? 'box-shadow:0 0 0 .5vh ' + f.color : '') + '">' +
@@ -656,7 +666,7 @@ function watchdog() {
   }
   if (t > 25) { ytAt = Date.now(); dlog('vigia: 25s sem tocar, ' + (st === 3 ? 'recarrego' : 'pulo')); if (st === 3) tune(); else fail(); }
 }
-const progKey = () => { const pa = progAt(chans[cur], Date.now()); return pa ? pa.p.name + '@' + pa.start : ''; };
+const progKey = () => { const pa = progAt(chans[cur], tnow(chans[cur])); return pa ? pa.p.name + '@' + pa.start : ''; };
 setInterval(() => {
   if (!on) return;
   const k = progKey(); if (k !== lastProg) { lastProg = k; tune(); return; }
