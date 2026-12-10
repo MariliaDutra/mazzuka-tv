@@ -103,11 +103,6 @@ body.mouse .btns{display:flex}
 .gdet .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gdet .v.now{font-weight:800;font-size:2.5vh}
 .row.cur .lab .nm::after{content:" · no ar";font-weight:400;opacity:.75}
-/* karaokê: primeira linha do guia (↑ no primeiro canal) */
-.gkara{display:flex;align-items:center;gap:1.6vw;margin:1.6vh 0 .4vh;padding:1.4vh 1.6vw;border-radius:1.4vh;background:linear-gradient(90deg,rgba(255,46,147,.22),rgba(255,201,74,.12));border:.25vh solid rgba(255,46,147,.4);cursor:pointer;font-size:2.6vh}
-.gkara b{font-family:'Archivo Black',Inter,sans-serif;font-weight:400;font-size:3vh}
-.gkara small{color:var(--mute)}
-.gkara.sel{box-shadow:0 0 0 .5vh var(--pink);border-color:var(--pink)}
 .ghint{font-size:2.3vh;color:var(--mute);display:flex;gap:2.4vw}
 .ghint b{color:var(--ink)}
 
@@ -227,14 +222,12 @@ body.win #msg .bars2{height:12%}
         <button tabindex="-1" id="mGuide">Guia</button>
         <button tabindex="-1" id="mMute">Som</button>
         <button tabindex="-1" id="mFull">Tela cheia</button>
-        <button tabindex="-1" id="mKara">🎤 Karaokê</button>
       </div>
     </div>
   </div>
 
   <div id="guide">
     <div class="gh"><h2 class="disp"><span class="m">MAZZUKA TV</span><span class="t">Programação</span></h2><div class="clock disp" id="clock"></div></div>
-    <div class="gkara" id="gKara"><b>🎤 Mazzukokê</b><span>Karaokê com fila pelo celular</span><small>↑ e OK para entrar</small></div>
     <div class="tl"><span class="gday" id="gDay"></span><div class="ruler" id="ruler"></div></div>
     <div class="rows" id="rows"></div>
     <div class="gdet" id="gdet"></div>
@@ -554,10 +547,7 @@ function mainEvent(e) {{
 }}
 
 // ---------- guia ----------
-let guideOpen = false, sel = 0, karaSel = false;
-// Karaokê (Mazzukokê): página própria em /karaoke, fila em /fila
-function openKaraoke() { location.href = '/karaoke/' + (/MazzukaTVApp/.test(navigator.userAgent) ? '?app=1' : ''); }
-function markKara() { $('gKara').classList.toggle('sel', karaSel); $('rows').style.opacity = karaSel ? '.55' : ''; }
+let guideOpen = false, sel = 0;
 // Guia de grade: linha do tempo das próximas horas de cada canal (como o TuneGrid).
 // Vídeos viram blocos do tamanho da duração; um programa vira um bloco só com o nome dele.
 const SPAN = 90 * 60e3, STEP = 30 * 60e3, MAXOFF = 6 * 3600e3;
@@ -613,7 +603,7 @@ function renderGuide(keep) {
   const r = $('rows').children[sel]; if (r) r.scrollIntoView({ block: 'nearest' });
 }
 function openGuide() { if (guideOpen) return; guideOpen = true; sel = cur; gOff = 0; $('guide').classList.add('open'); $('banner').classList.remove('show'); renderGuide(); try { history.pushState({ g: 1 }, ''); } catch (e) {} }
-function closeGuide(fromPop) { if (!guideOpen) return; guideOpen = false; karaSel = false; markKara(); $('guide').classList.remove('open'); if (!fromPop) { try { history.back(); } catch (e) {} } }
+function closeGuide(fromPop) { if (!guideOpen) return; guideOpen = false; $('guide').classList.remove('open'); if (!fromPop) { try { history.back(); } catch (e) {} } }
 window.addEventListener('popstate', () => closeGuide(true));
 $('rows').addEventListener('click', e => { const r = e.target.closest('.row'); if (!r) return; cur = +r.dataset.i; closeGuide(); tune(); });
 
@@ -686,7 +676,7 @@ $('tFull').onclick = tvMode;
 $('shield').addEventListener('dblclick', () => { if (win) tvMode(); });
 document.addEventListener('mousedown', () => { lastInput = 'mouse'; });
 $('mUp').onclick = () => step(1); $('mDown').onclick = () => step(-1);
-$('mGuide').onclick = openGuide; $('mKara').onclick = openKaraoke; $('gKara').onclick = openKaraoke; $('mMute').onclick = () => setMute(!muted); $('mFull').onclick = full;
+$('mGuide').onclick = openGuide; $('mMute').onclick = () => setMute(!muted); $('mFull').onclick = full;
 $('shield').onclick = () => banner(true);
 let mouseT = 0;
 document.addEventListener('mousemove', () => { lastInput = 'mouse'; document.body.classList.add('mouse'); if (on && !guideOpen) banner(true); clearTimeout(mouseT); mouseT = setTimeout(() => document.body.classList.remove('mouse'), 3000); });
@@ -700,10 +690,7 @@ window.addEventListener('keydown', e => {
   // na janela, OK (Enter) leva para o modo TV em tela cheia
   if (win && (k === 'Enter' || k === ' ' || k === 'g' || k === 'G' || k === 'f' || k === 'F')) { e.preventDefault(); tvMode(); return; }
   if (guideOpen) {
-    if (karaSel && (k === 'Enter' || k === ' ')) { e.preventDefault(); openKaraoke(); return; }
-    if (k === 'ArrowUp' && (karaSel || sel === 0)) { karaSel = true; markKara(); }
-    else if (k === 'ArrowDown' && karaSel) { karaSel = false; sel = 0; markKara(); renderGuide(); }
-    else if (k === 'ArrowUp') { sel = (sel - 1 + chans.length) % chans.length; renderGuide(); }
+    if (k === 'ArrowUp') { sel = (sel - 1 + chans.length) % chans.length; renderGuide(); }
     else if (k === 'ArrowDown') { sel = (sel + 1) % chans.length; renderGuide(); }
     else if (k === 'ArrowRight') { gOff = Math.min(MAXOFF, gOff + STEP); renderGuide(); }
     else if (k === 'ArrowLeft') { gOff = Math.max(0, gOff - STEP); renderGuide(); }
@@ -717,7 +704,6 @@ window.addEventListener('keydown', e => {
   else if (k === 'Enter' || k === ' ' || k === 'g' || k === 'G' || k === 'ContextMenu') openGuide();
   else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'i' || k === 'I' || k === 'Info') banner(true);
   else if (k === 'm' || k === 'M' || k === 'AudioVolumeMute') setMute(!muted);
-  else if (k === 'k' || k === 'K') openKaraoke();
   else if (k === 'f' || k === 'F') full();
   else if (/^[0-9]$/.test(k)) {
     digits += k; clearTimeout(digT);
