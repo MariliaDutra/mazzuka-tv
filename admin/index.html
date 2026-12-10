@@ -221,13 +221,14 @@ async function loadVideos(id) {
 }
 
 // item de vídeo (canal ou programa)
-function itemHtml(v) {
+function itemHtml(v, prog) {
   const off = v.status !== 'ok', link = v.youtube_id ? 'https://youtu.be/' + v.youtube_id : v.url;
   return '<div class="item' + (off ? ' off' : '') + '" data-id="' + v.id + '">' +
     '<a href="' + esc(link) + '" target="_blank" rel="noopener" title="Abrir" style="color:var(--mute);text-decoration:none">' + (v.youtube_id ? '▶' : '☁') + '</a>' +
     '<span class="t" title="' + esc(v.titulo) + '">' + esc(v.titulo || v.youtube_id || v.url) + '</span>' +
     (off ? '<span class="chip bad">' + esc(v.status) + '</span>' : '') +
     '<span class="d">' + mmss(v.duracao_seg) + '</span>' +
+    (prog ? '<select class="edSel" title="Edição" style="width:auto;padding:4px 8px">' + [0,1,2,3,4,5,6,7,8].map(n => '<option value="' + n + '"' + ((v.edicao || 0) === n ? ' selected' : '') + '>' + (n ? 'Ed. ' + n : 'Sem edição') + '</option>').join('') + '</select>' : '') +
     '<button class="btn sm" data-a="ren">Renomear</button>' +
     '<button class="btn sm" data-a="tog">' + (off ? 'Reativar' : 'Tirar do ar') + '</button>' +
     '<button class="btn sm danger" data-a="del">Apagar</button></div>';
@@ -368,7 +369,7 @@ function renderPrograma(m, key) {
     '<div class="card"><h3>Horários</h3><p class="muted small">Cada horário pode ter dias diferentes. A chavinha liga ou pausa só aquele horário.</p>' +
     g.lines.map(slotHtml).join('') + '<button class="btn sm" id="addSlot">+ Outro horário</button></div>' +
     addBox('Adicionar vídeos ao programa') +
-    '<div class="card"><h3>Vídeos do programa <span class="muted small" id="vCount"></span></h3><div class="list" id="vList"><div class="muted">Carregando...</div></div></div>';
+    '<div class="card"><h3>Vídeos do programa <span class="muted small" id="vCount"></span></h3><p class="muted small" style="margin-top:0">Edições: cada semana passa uma edição, em ordem, e depois volta à primeira (troca na segunda). Sem edições, o programa sorteia a ordem de todos os vídeos a cada sessão.</p><div class="list" id="vList"><div class="muted">Carregando...</div></div></div>';
   $('bk').onclick = () => { view = null; reload(); };
   $('pSave').onclick = async () => { const nome = $('pNome').value.trim(); if (await act('programa_salvar', { id: l0.id, nome: nome, descricao: $('pDesc').value, embaralhar: $('pEmb').checked }, 'Programa salvo')) { await reload(); view = { type: 'programa', key: g.canal_id + '|' + nome }; render(); } };
   m.querySelectorAll('.slot').forEach(el => {
@@ -392,8 +393,13 @@ async function loadItens(pid) {
   const vs = await act('programa_itens', { programa_id: pid }); if (!vs) return;
   const ok = vs.filter(v => v.status === 'ok');
   $('vCount').textContent = ok.length + ' no ar · ' + hm(ok.reduce((s, v) => s + (v.duracao_seg || 240), 0));
-  $('vList').innerHTML = vs.length ? vs.map(itemHtml).join('') : '<div class="muted">Nenhum vídeo ainda.</div>';
+  const eds = [...new Set(ok.filter(v => v.edicao).map(v => v.edicao))].sort((a, b) => a - b);
+  $('vCount').textContent += eds.length ? ' · ' + eds.length + ' edições (' + eds.map(e => 'Ed. ' + e + ': ' + hm(ok.filter(v => v.edicao === e).reduce((s, v) => s + (v.duracao_seg || 240), 0))).join(', ') + ')' : ' · sem edições (sorteia tudo)';
+  $('vList').innerHTML = vs.length ? vs.map(v => itemHtml(v, true)).join('') : '<div class="muted">Nenhum vídeo ainda.</div>';
   wireItems($('vList'), vs, 'item', () => loadItens(pid));
+  $('vList').querySelectorAll('.item').forEach(el => { const sel = el.querySelector('.edSel'); if (sel) sel.onchange = async () => {
+    try { const r = await rpc('mazzuka_edicao', { token: token, item_id: +el.dataset.id, edicao: +sel.value }); if (r.erro) return toast(r.erro, true); toast(+sel.value ? 'Foi para a Edição ' + sel.value : 'Tirado das edições'); loadItens(pid); } catch (e) { toast('Não consegui salvar', true); }
+  }; });
 }
 
 // ---------- caixa de pedidos ----------
