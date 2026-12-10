@@ -457,7 +457,7 @@ function tune() {
   const k = key(s.it); curKey = k;
   if (s.it.yt) {
     vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
-    if (ytReady) { ytFrame(true); dlog('carrega ' + s.it.yt + ' em ' + Math.floor(s.off) + 's'); ytAt = Date.now(); ytSt = -1; yt.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off), suggestedQuality: isTV ? 'hd720' : 'default' }); if (muted) yt.mute(); else yt.unMute(); }
+    if (ytReady) { ytFrame(true); played = false; dlog('carrega ' + s.it.yt + ' em ' + Math.floor(s.off) + 's'); ytAt = Date.now(); ytSt = -1; yt.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off), suggestedQuality: isTV ? 'hd720' : 'default' }); if (muted) yt.mute(); else yt.unMute(); }
   } else {
     if (ytReady) { yt.stopVideo(); ytFrame(false); }
     vid.style.display = 'block'; vid.muted = muted; vid.src = s.it.src;
@@ -477,7 +477,7 @@ window.onYouTubeIframeAPIReady = () => {
     width: '100%', height: '100%',
     playerVars: { autoplay: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0, cc_load_policy: 0, modestbranding: 1 },
     events: {
-      onReady: () => { ytReady = true; if (on) tune(); },
+      onReady: () => { ytReady = true; sizeYT(); if (on) tune(); },
       onError: e => { dlog('ERRO do YouTube ' + e.data); if (pendingPl) { pendingPl = null; tune(); } else fail(); },
       onStateChange: e => {
         if (pendingPl) {
@@ -491,7 +491,8 @@ window.onYouTubeIframeAPIReady = () => {
           if (curKey && d) { info[curKey] = { d: d, t: (info[curKey] || {}).t || vd.title || null }; save('tv-info', info); }
         }
         dlog('estado: ' + (ST[e.data] || e.data));
-        if (e.data === 1) { try { yt.unloadModule('captions'); yt.unloadModule('cc'); } catch (x) {} }
+        if (e.data === 1) { played = true; try { yt.unloadModule('captions'); yt.unloadModule('cc'); } catch (x) {} }
+        if (e.data === 3 && played) stalled();
         if (e.data !== ytSt) { ytSt = e.data; ytAt = Date.now(); }
         if (e.data === 0) {
           const d = yt.getDuration(); if (curKey && d) { info[curKey] = Object.assign({}, info[curKey], { d: d }); save('tv-info', info); }
@@ -581,6 +582,7 @@ function setMode(w) {
   win = !!w && canWin();
   document.body.classList.toggle('win', win);
   if (win) { if (guideOpen) closeGuide(); sel = cur; renderGuide(); }
+  setTimeout(sizeYT, 50);
   skin(chans[cur]); banner(false);
 }
 function tvMode() { setMode(false); if (!isFull()) full(); }
@@ -593,7 +595,7 @@ function power(mouse) { if (on) return; on = true; clearInterval(pTimer); $('pow
 $('power').onclick = e => power(e.detail > 0);
 const onFull = () => { if (!on) return; if (isFull()) setMode(false); else if (lastInput === 'mouse') setMode(true); };
 document.addEventListener('fullscreenchange', onFull); document.addEventListener('webkitfullscreenchange', onFull);
-window.addEventListener('resize', () => { if (win && !canWin()) setMode(false); });
+window.addEventListener('resize', () => { if (win && !canWin()) setMode(false); sizeYT(); });
 $('tFull').onclick = tvMode;
 $('shield').addEventListener('dblclick', () => { if (win) tvMode(); });
 document.addEventListener('mousedown', () => { lastInput = 'mouse'; });
@@ -634,6 +636,27 @@ window.addEventListener('keydown', e => {
 }, true);
 
 let lastProg = '';
+// Qualidade do vídeo: o YouTube escolhe a qualidade pelo tamanho do player. Na TV, o player é
+// desenhado do tamanho de 720p e ampliado na tela, para não puxar 1080p. Se ficar carregando
+// 3 vezes em 1 minuto, desce para 480p e depois 360p (e lembra disso neste aparelho).
+const STEPS = [1280, 854, 640];
+let qIdx = +load('tv-q', isTV ? 0 : -1); if (qIdx >= STEPS.length) qIdx = STEPS.length - 1;
+let stalls = [];
+function sizeYT() {
+  const f = ytReady && yt.getIframe && yt.getIframe(); if (!f) return;
+  const W = $('screen').clientWidth, H = $('screen').clientHeight, phys = W * (window.devicePixelRatio || 1);
+  const tw = qIdx >= 0 ? STEPS[qIdx] : 0, k = tw && phys > tw ? phys / tw : 1;
+  f.style.inset = 'auto'; f.style.left = '0'; f.style.top = '0';
+  f.style.width = (W / k) + 'px'; f.style.height = (H / k) + 'px';
+  f.style.transformOrigin = '0 0'; f.style.transform = k > 1 ? 'scale(' + k + ')' : '';
+}
+function stalled() {
+  const n = Date.now(); stalls = stalls.filter(x => n - x < 60000); stalls.push(n);
+  if (stalls.length >= 3 && qIdx < STEPS.length - 1) {
+    qIdx++; stalls = []; save('tv-q', qIdx); sizeYT();
+    dlog('internet lenta: baixei a qualidade para ' + ['720p', '480p', '360p'][qIdx]);
+  }
+}
 // Diagnóstico: aperte ← cinco vezes seguidas (ou abra o site com ?debug) para ver o que o player faz
 const ST = { '-1': 'sem começar', 0: 'acabou', 1: 'tocando', 2: 'PAUSADO', 3: 'carregando', 5: 'pronto' };
 const dbgLines = []; let dbgOn = /debug/.test(location.search), dbgTaps = [];
@@ -651,7 +674,7 @@ window.addEventListener('blur', () => dlog('janela perdeu o foco'));
 window.addEventListener('focus', () => dlog('janela voltou ao foco'));
 // Vigia do player: o YouTube às vezes pausa sozinho, fica parado carregando ou é segurado pelo
 // navegador por causa do som. A TV nunca pausa de propósito, então qualquer pausa é destravada.
-let ytAt = 0, ytSt = -1, endT = 0, autoMuted = false;
+let ytAt = 0, ytSt = -1, endT = 0, autoMuted = false, played = false;
 function watchdog() {
   if (!ytReady || !curKey || curKey.indexOf('yt:') || zapping) return;
   let st; try { st = yt.getPlayerState(); } catch (e) { return; }
