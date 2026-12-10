@@ -184,6 +184,7 @@ body.win #msg .bars2{height:12%}
   <div id="screen">
   <div id="yt"></div>
   <div id="yt2"></div>
+  <div id="yt3"></div>
   <video id="vid" playsinline></video>
   <canvas id="static" width="160" height="90"></canvas>
   <div id="tuning"><div class="pill" id="tuPill"></div><div class="tl" id="tuLbl">Sintonizando</div><div class="tt" id="tuTitle"></div><div class="tb"><i id="tuBar"></i></div></div>
@@ -489,10 +490,27 @@ function tune() {
     return;
   }
   let s = slot(ch);
-  if (s && s.left < 4) { setLag(ch, tnow(ch) + s.left * 1000 + 300); s = slot(ch); }
+  // perto do fim (ou depois do fim real, quando o vídeo é mais curto que o catálogo): vai para o próximo
+  for (let g = 0; s && g < 3; g++) {
+    const real = (info[key(s.it)] || {}).d;
+    if (s.left < 4 || (real && s.off > real - 4)) { setLag(ch, tnow(ch) + s.left * 1000 + 300); s = slot(ch); } else break;
+  }
   effEnd = s ? tnow(ch) + s.left * 1000 : 0;
   if (!s) { if (ytReady) yt.stopVideo(); vid.pause(); staticOff(); curKey = null; showOff(ch); return; }
   const k = key(s.it);
+  // o canal vizinho já está tocando escondido: mostra ele e liga o som
+  if (s.it.yt && nb && nbReady && nbCh === cur && nbKey === k && nbPlaying) {
+    const old = yt, oldCh = prevCh, oldKey = curKey; yt = nb; nb = old; curKey = k; loadAt = Date.now();
+    nbCh = oldKey && oldKey.indexOf('yt:') === 0 ? oldCh : -1; nbKey = nbCh >= 0 ? oldKey : null; nbPlaying = nbCh >= 0;
+    old.mute(); old.getIframe().style.opacity = '0'; old.getIframe().style.pointerEvents = 'none'; if (nbCh < 0) try { old.stopVideo(); } catch (e) {}
+    yt.getIframe().style.opacity = '1'; yt.getIframe().style.display = 'block';
+    vid.pause(); vid.style.display = 'none'; hideMsg(); staticOff();
+    if (muted) yt.mute(); else yt.unMute();
+    try { if (Math.abs(yt.getCurrentTime() - s.off) > 3) yt.seekTo(s.off, true); } catch (e) {}
+    played = true; ytAt = Date.now(); ytSt = 1; yt.playVideo(); dlog('canal vizinho: troca na hora');
+    prevCh = cur; clearTimeout(nbT); nbT = setTimeout(warmNb, 2500);
+    return;
+  }
   // o próximo vídeo já está carregado no player reserva: troca de lugar, sem "Sintonizando"
   if (s.it.yt && ytReady && spareReady && preKey === k && preReady && s.off < 5) {
     const old = yt; yt = spare; spare = old; curKey = k; loadAt = Date.now(); preKey = null; preReady = false;
@@ -507,6 +525,7 @@ function tune() {
   }
   if (preKey && preKey !== k && spareReady) { try { spare.stopVideo(); } catch (e) {} preKey = null; preReady = false; }
   hideMsg(); tuning(ch, s); staticOn();
+  prevCh = cur; clearTimeout(nbT); nbT = setTimeout(warmNb, 4000);
   curKey = k; loadAt = Date.now();
   if (s.it.yt) {
     vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
@@ -528,23 +547,33 @@ vid.addEventListener('error', () => { if (vid.getAttribute('src')) fail(); });
 // Dois players do YouTube: o que está na tela e um reserva, escondido, que carrega o próximo
 // vídeo do canal uns segundos antes do atual acabar. Na hora da troca, eles trocam de lugar.
 let spare = null, spareReady = false, preKey = null, preReady = false;
+// Canal vizinho (só no computador): um terceiro player fica tocando, escondido e sem som, o canal
+// para onde a pessoa provavelmente vai (o próximo na direção em que ela está zapeando).
+// Ao trocar para ele, é só mostrar e ligar o som: troca na hora, já no meio do que está passando.
+let nb = null, nbReady = false, nbCh = -1, nbKey = null, nbPlaying = false, lastDir = 1, nbT = 0;
+const useNb = () => !isTV && !isApp;
 const PVARS = { autoplay: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0, cc_load_policy: 0, modestbranding: 1 };
 function spareEvent(e) {
   if (e.data === 1 && preKey && !preReady) { spare.pauseVideo(); spare.seekTo(0, true); preReady = true; dlog('próximo vídeo pronto'); }
 }
 window.onYouTubeIframeAPIReady = () => {
+  if (useNb()) nb = new YT.Player('yt3', { width: '100%', height: '100%', playerVars: PVARS, events: {
+    onReady: () => { nbReady = true; const f = nb.getIframe(); f.style.opacity = '0'; f.style.pointerEvents = 'none'; nb.mute(); sizeYT(); },
+    onStateChange: e => { if (e.target === yt) mainEvent(e); else if (e.target === nb) nbPlaying = e.data === 1; else spareEvent(e); },
+    onError: e => { if (e.target === yt) mainError(e); else if (e.target === nb) { nbCh = -1; nbKey = null; } else { preKey = null; preReady = false; } }
+  } });
   spare = new YT.Player('yt2', { width: '100%', height: '100%', playerVars: PVARS, events: {
     onReady: () => { spareReady = true; const f = spare.getIframe(); f.style.opacity = '0'; f.style.pointerEvents = 'none'; spare.mute(); sizeYT(); },
-    onStateChange: e => { if (e.target === yt) mainEvent(e); else spareEvent(e); },
-    onError: e => { if (e.target === yt) mainError(e); else { preKey = null; preReady = false; } }
+    onStateChange: e => { if (e.target === yt) mainEvent(e); else if (e.target === nb) nbPlaying = e.data === 1; else spareEvent(e); },
+    onError: e => { if (e.target === yt) mainError(e); else if (e.target === nb) { nbCh = -1; nbKey = null; } else { preKey = null; preReady = false; } }
   } });
   yt = new YT.Player('yt', {
     width: '100%', height: '100%',
     playerVars: PVARS,
     events: {
       onReady: () => { ytReady = true; sizeYT(); if (on) tune(); },
-      onError: e => { if (e.target === yt) mainError(e); else { preKey = null; preReady = false; } },
-      onStateChange: e => { if (e.target === yt) mainEvent(e); else spareEvent(e); }
+      onError: e => { if (e.target === yt) mainError(e); else if (e.target === nb) { nbCh = -1; nbKey = null; } else { preKey = null; preReady = false; } },
+      onStateChange: e => { if (e.target === yt) mainEvent(e); else if (e.target === nb) nbPlaying = e.data === 1; else spareEvent(e); }
     }
   });
 };
@@ -648,15 +677,27 @@ if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matche
 // ---------- controles ----------
 // Zapping: a tela "Sintonizando" aparece na hora; o vídeo só carrega quando a pessoa para de
 // apertar (350 ms), assim passar por vários canais seguidos fica rápido e não engasga.
-let zapT = 0, zapping = false;
+let zapT = 0, zapping = false, prevCh = -1;
+// carrega no player vizinho o canal seguinte na direção do zapping, no ponto da grade, tocando sem som
+function warmNb() {
+  if (!on || !nb || !nbReady || zapping) return;
+  const t = (cur + lastDir + chans.length) % chans.length, ch = chans[t], s = slot(ch);
+  if (!s || !s.it.yt) { nbCh = -1; return; }
+  const k = key(s.it); if (nbCh === t && nbKey === k) return;
+  nbCh = t; nbKey = k; nbPlaying = false; nb.mute();
+  nb.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off) + 2 });
+  dlog('canal vizinho pronto: CH ' + pad(t));
+}
 function step(d) {
   if (!on) return;
-  cur = (cur + d + chans.length) % chans.length;
+  cur = (cur + d + chans.length) % chans.length; lastDir = d > 0 ? 1 : -1;
   const ch = chans[cur], s = slot(ch);
+  // o canal vizinho já está tocando: troca na hora, sem esperar
+  if (s && nb && nbCh === cur && nbKey === key(s.it) && nbPlaying) { clearTimeout(zapT); zapping = false; tune(); return; }
   osd(); banner(true); skin(ch);
   if (s) { hideMsg(); tuning(ch, s); staticOn(); if (ytReady) { dlog('zapping: pausa'); yt.pauseVideo(); } vid.pause(); }
   if (preKey && spareReady) { try { spare.stopVideo(); } catch (e) {} preKey = null; preReady = false; }
-  zapping = true; clearTimeout(zapT); zapT = setTimeout(tune, 350);
+  zapping = true; clearTimeout(zapT); zapT = setTimeout(tune, 250);
 }
 function setMute(m) { muted = m; save('tv-mute', m); vid.muted = m; if (ytReady) { if (m) yt.mute(); else yt.unMute(); } $('mMute').textContent = m ? 'Ligar som' : 'Tirar som'; }
 function full() { const d = document, el = d.documentElement; try { if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (p && p.catch) p.catch(() => {}); } } catch (e) {} }
@@ -756,7 +797,7 @@ function preload() {
   dlog('pré-carregando o próximo: ' + n.it.yt);
 }
 function sizeYT() {
-  [yt, spare].forEach(p => { try { const f = p && p.getIframe && p.getIframe(); if (f) sizeOne(f); } catch (e) {} });
+  [yt, spare, nb].forEach(p => { try { const f = p && p.getIframe && p.getIframe(); if (f) sizeOne(f); } catch (e) {} });
 }
 function sizeOne(f) {
   const W = $('screen').clientWidth, H = $('screen').clientHeight, phys = W * (window.devicePixelRatio || 1);
@@ -797,6 +838,7 @@ function watchdog() {
   const t = (Date.now() - ytAt) / 1000;
   if (st === 1) { if (stOn) staticOff(); try { const vd = yt.getVideoData() || {}; if ('yt:' + vd.video_id === curKey) sync(yt.getCurrentTime()); } catch (e) {} return; }
   if (st === 0) { if (t > 3) { ytAt = Date.now(); dlog('vigia: vídeo parado no fim, vou para o próximo'); onEnded(); } return; }
+  if (st !== 1 && t > 2) { try { const d = yt.getDuration(), s0 = slot(chans[cur]); if (d > 0 && s0 && key(s0.it) === curKey && s0.off > d - 4) { info[curKey] = Object.assign({}, info[curKey], { d: d }); save('tv-info', info); dlog('vigia: o vídeo é mais curto que a grade, vou para o próximo'); ytAt = Date.now(); onEnded(); return; } } catch (e) {} }
   if (st === 2 && t > 1.5) { dlog('vigia: estava pausado, mandei tocar'); yt.playVideo(); ytAt = Date.now(); }
   else if ((st === -1 || st === 5) && t > 4) {
     if (t > 8 && !muted && !autoMuted) { autoMuted = true; yt.mute(); dlog('vigia: tirei o som para conseguir tocar'); }
