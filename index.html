@@ -25,6 +25,10 @@ body.mouse #shield{cursor:default}
 /* número do canal no canto */
 .osd{position:absolute;top:3.5vh;left:3vw;opacity:0;transition:opacity .5s;pointer-events:none;filter:drop-shadow(0 .3vh 1.2vh rgba(0,0,0,.85))}
 .osd.show{opacity:1}
+/* escondido de verdade quando não aparece: alivia o Fire TV, que sofre com camadas em cima do vídeo */
+.osd:not(.show){visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+#banner:not(.show){visibility:hidden;transition:opacity .35s,transform .35s,visibility 0s .35s}
+body.win #banner{visibility:visible}
 .osd .n{font-size:8.5vh;line-height:1}
 .osd small{display:block;font-size:2.8vh;font-weight:600;color:var(--ink);margin-top:.4vh}
 .live{position:absolute;top:4.4vh;right:3vw;display:flex;align-items:center;gap:.8vh;background:#E1132F;color:#fff;font-weight:800;font-size:2.1vh;letter-spacing:.1vh;padding:.9vh 1.5vh;border-radius:1vh;opacity:0;transition:opacity .5s}
@@ -287,7 +291,8 @@ let chans = build(load('tv-grade', []));
 let info = load('tv-info', {}), plCache = load('tv-pl', {});
 const bad = new Set();
 const key = it => it.yt ? 'yt:' + it.yt : 'f:' + it.src;
-const dur = it => it.d || (info[key(it)] || {}).d || 240;
+// a duração medida pelo player (quando o vídeo já tocou neste aparelho) vale mais que a do catálogo
+const dur = it => (info[key(it)] || {}).d || it.d || 240;
 const title = it => it.title || (info[key(it)] || {}).t || (it.yt ? 'Vídeo do YouTube' : decodeURIComponent(it.src.split('/').pop().split('?')[0]).replace(/\.\w+$/, ''));
 const pad = i => String(chans[i] ? chans[i].n : i + 1).padStart(2, '0');
 const mmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
@@ -419,6 +424,7 @@ function ytFrame(show) { if (ytReady) { const f = yt.getIframe(); if (f) f.style
 
 function tune() {
   if (!on) return;
+  zapping = false; clearTimeout(endT);
   save('tv-cur', cur); lastProg = progKey(); osd(); banner(true);
   const ch = chans[cur];
   skin(ch);
@@ -436,7 +442,7 @@ function tune() {
   const k = key(s.it); curKey = k;
   if (s.it.yt) {
     vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
-    if (ytReady) { ytFrame(true); yt.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off) }); if (muted) yt.mute(); else yt.unMute(); }
+    if (ytReady) { ytFrame(true); ytAt = Date.now(); ytSt = -1; yt.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off), suggestedQuality: isTV ? 'hd720' : 'default' }); if (muted) yt.mute(); else yt.unMute(); }
   } else {
     if (ytReady) { yt.stopVideo(); ytFrame(false); }
     vid.style.display = 'block'; vid.muted = muted; vid.src = s.it.src;
@@ -469,7 +475,13 @@ window.onYouTubeIframeAPIReady = () => {
           const d = yt.getDuration(), vd = yt.getVideoData() || {};
           if (curKey && d) { info[curKey] = { d: d, t: (info[curKey] || {}).t || vd.title || null }; save('tv-info', info); }
         }
-        if (e.data === 0) tune();
+        if (e.data !== ytSt) { ytSt = e.data; ytAt = Date.now(); }
+        if (e.data === 0) {
+          const d = yt.getDuration(); if (curKey && d) { info[curKey] = Object.assign({}, info[curKey], { d: d }); save('tv-info', info); }
+          const s2 = slot(chans[cur]);
+          if (s2 && key(s2.it) === curKey && s2.left > 1) { staticOn(); clearTimeout(endT); endT = setTimeout(tune, Math.min(s2.left, 30) * 1000 + 300); }
+          else tune();
+        }
       }
     }
   });
@@ -521,14 +533,14 @@ if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matche
 // ---------- controles ----------
 // Zapping: a tela "Sintonizando" aparece na hora; o vídeo só carrega quando a pessoa para de
 // apertar (350 ms), assim passar por vários canais seguidos fica rápido e não engasga.
-let zapT = 0;
+let zapT = 0, zapping = false;
 function step(d) {
   if (!on) return;
   cur = (cur + d + chans.length) % chans.length;
   const ch = chans[cur], s = slot(ch);
   osd(); banner(true); skin(ch);
   if (s) { hideMsg(); tuning(ch, s); staticOn(); if (ytReady) yt.pauseVideo(); vid.pause(); }
-  clearTimeout(zapT); zapT = setTimeout(tune, 350);
+  zapping = true; clearTimeout(zapT); zapT = setTimeout(tune, 350);
 }
 function setMute(m) { muted = m; save('tv-mute', m); vid.muted = m; if (ytReady) { if (m) yt.mute(); else yt.unMute(); } $('mMute').textContent = m ? 'Ligar som' : 'Tirar som'; }
 function full() { const d = document, el = d.documentElement; try { if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (p && p.catch) p.catch(() => {}); } } catch (e) {} }
@@ -579,6 +591,7 @@ document.addEventListener('mousemove', () => { lastInput = 'mouse'; document.bod
 let digits = '', digT = 0;
 window.addEventListener('keydown', e => {
   const k = e.key; lastInput = 'key';
+  if (autoMuted && on && !muted && ytReady) { autoMuted = false; yt.unMute(); }
   if (!on) { if (k === 'Enter' || k === ' ' || k.indexOf('Arrow') === 0) { e.preventDefault(); power(false); } return; }
   // na janela, OK (Enter) leva para o modo TV em tela cheia
   if (win && (k === 'Enter' || k === ' ' || k === 'g' || k === 'G' || k === 'f' || k === 'F')) { e.preventDefault(); tvMode(); return; }
@@ -605,10 +618,28 @@ window.addEventListener('keydown', e => {
 }, true);
 
 let lastProg = '';
+// Vigia do player: o YouTube às vezes pausa sozinho, fica parado carregando ou é segurado pelo
+// navegador por causa do som. A TV nunca pausa de propósito, então qualquer pausa é destravada.
+let ytAt = 0, ytSt = -1, endT = 0, autoMuted = false;
+function watchdog() {
+  if (!ytReady || !curKey || curKey.indexOf('yt:') || zapping) return;
+  let st; try { st = yt.getPlayerState(); } catch (e) { return; }
+  if (st !== ytSt) { ytSt = st; ytAt = Date.now(); }
+  const t = (Date.now() - ytAt) / 1000;
+  if (st === 1) { if (stOn) staticOff(); return; }
+  if (st === 0) return;
+  if (st === 2 && t > 1.5) { yt.playVideo(); ytAt = Date.now(); }
+  else if ((st === -1 || st === 5) && t > 4) {
+    if (t > 8 && !muted && !autoMuted) { autoMuted = true; yt.mute(); }
+    yt.playVideo();
+  }
+  if (t > 25) { ytAt = Date.now(); if (st === 3) tune(); else fail(); }
+}
 const progKey = () => { const pa = progAt(chans[cur], Date.now()); return pa ? pa.p.name + '@' + pa.start : ''; };
 setInterval(() => {
   if (!on) return;
   const k = progKey(); if (k !== lastProg) { lastProg = k; tune(); return; }
+  watchdog();
   if ($('banner').classList.contains('show') || win) banner(false);
   if (guideOpen) renderGuide(); else if (win) renderGuide(true);
   $('tClock').textContent = hhmm(Date.now());
