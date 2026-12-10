@@ -67,28 +67,41 @@ body.mouse .btns{display:flex}
 .btns button:hover{background:var(--pink)}
 
 /* guia */
-#guide{position:absolute;inset:0;background:rgba(14,7,18,.97);display:none;flex-direction:column;gap:1.4vh;padding:4vh 3vw}
+#guide{position:absolute;inset:0;background:#0E0712;display:none;flex-direction:column;gap:1.4vh;padding:4vh 3vw}
 #guide.open{display:flex}
 .gh{display:flex;justify-content:space-between;align-items:baseline}
 .gh h2{margin:0;font-size:3.8vh;display:flex;gap:1.2vw;align-items:baseline}
 .gh h2 .m{color:var(--pink)}
 .gh h2 .t{font-family:Inter,sans-serif;font-weight:800}
 .clock{font-size:4.4vh;color:#F5C451}
-.cols{display:grid;grid-template-columns:var(--lab) 1.5fr 1fr 1fr;gap:.8vw;padding:0 .6vh;font-size:1.9vh;font-weight:800;letter-spacing:.08vh;color:var(--mute)}
-.cols span{padding-left:1vw}
-.rows{position:relative;flex:1;overflow:hidden;display:flex;flex-direction:column;gap:.9vh;padding:.6vh}
-.row{display:grid;grid-template-columns:var(--lab) 1.5fr 1fr 1fr;gap:.8vw;flex:none;height:7.6vh;border-radius:1.4vh;cursor:pointer}
+.tl{display:grid;grid-template-columns:var(--lab) minmax(0,1fr);gap:.8vw;padding:0 .6vh}
+.gday{font-size:1.8vh;font-weight:800;color:var(--mute);letter-spacing:.08vh;align-self:end}
+.ruler{position:relative;height:3vh;overflow:hidden}
+.ruler span{position:absolute;bottom:0;font-size:1.8vh;font-weight:800;color:var(--mute);padding-left:.5vw;border-left:1px solid var(--line);line-height:2.6vh}
+.rows{position:relative;flex:1;overflow:hidden;display:flex;flex-direction:column;gap:.9vh;padding:.6vh;min-height:0}
+.row{display:grid;grid-template-columns:var(--lab) minmax(0,1fr);gap:.8vw;flex:none;height:7.6vh;border-radius:1.4vh;cursor:pointer}
 .lab{display:flex;gap:1vw;align-items:center;padding:0 1.1vw;background:#1E1226;border-radius:1.4vh;min-width:0}
 .lab .n{font-size:3.6vh;line-height:1}
 .lab .tx{display:flex;flex-direction:column;gap:.2vh;min-width:0}
 .lab .nm{font-size:2.1vh;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lab .fam{font-size:1.4vh}
-.cell{position:relative;display:flex;flex-direction:column;justify-content:center;gap:.4vh;padding:0 1vw;background:#160B1C;border-radius:1.4vh;min-width:0;overflow:hidden}
-.cell .h{font-size:1.6vh;font-weight:600;color:var(--mute)}
-.cell .t{font-size:2vh;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cell.now .t{font-weight:800}
-.cell .bar{position:absolute;left:0;bottom:0;height:.5vh}
-.cell.off .t{font-weight:400;color:var(--mute)}
+.track{position:relative;background:#160B1C;border-radius:1.4vh;overflow:hidden}
+.track.off{display:flex;align-items:center;padding-left:1.2vw;font-size:2vh;color:var(--mute)}
+.blk{position:absolute;top:0;bottom:0;padding:0 .6vw;display:flex;flex-direction:column;justify-content:center;gap:.3vh;overflow:hidden;background:#1E1226;box-shadow:inset -.25vh 0 0 #0E0712}
+.blk .h{font-size:1.5vh;font-weight:600;color:var(--mute);white-space:nowrap;overflow:hidden}
+.blk .t{font-size:1.9vh;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk.past{opacity:.4}
+.blk.thin{padding:0}
+.blk.thin .h,.blk.thin .t{display:none}
+.blk.now{background:#2E1A38}
+.blk.now .t{font-weight:800}
+.blk.prog{background:#2A1430}
+.blk.prog .t{font-weight:800}
+.nowl{position:absolute;top:0;bottom:0;width:.6vh;margin-left:-.3vh;box-shadow:0 0 1.2vh currentColor;z-index:2;pointer-events:none}
+.gdet{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5vh 1.4vw;padding:1.4vh 1.4vw;background:#1E1226;border-radius:1.4vh;font-size:2.1vh;align-items:baseline}
+.gdet .k{font-weight:800;white-space:nowrap}
+.gdet .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gdet .v.now{font-weight:800;font-size:2.5vh}
 .row.cur .lab .nm::after{content:" · no ar";font-weight:400;opacity:.75}
 .ghint{font-size:2.3vh;color:var(--mute);display:flex;gap:2.4vw}
 .ghint b{color:var(--ink)}
@@ -148,7 +161,7 @@ body.win .key{display:none}
 body.win .btns{display:flex;flex-wrap:wrap}
 body.win #mGuide,body.win #mFull{display:none}
 body.win #guide{display:flex;inset:auto;left:2vw;right:2vw;top:calc(11vh + var(--sh));bottom:0;padding:0 0 1.5vh;background:none;gap:1vh}
-body.win #guide .gh,body.win #guide .ghint{display:none}
+body.win #guide .gh,body.win #guide .ghint,body.win #guide .gdet{display:none}
 body.win .rows{overflow-y:auto;scrollbar-width:thin}
 body.win .row:hover .lab{background:#2A1832}
 body.win .osd{top:2.4vh;left:1.6vw}
@@ -215,9 +228,10 @@ body.win #msg .bars2{height:12%}
 
   <div id="guide">
     <div class="gh"><h2 class="disp"><span class="m">MAZZUKA TV</span><span class="t">Programação</span></h2><div class="clock disp" id="clock"></div></div>
-    <div class="cols"><span>Canal</span><span>Agora</span><span>A seguir</span><span>Depois</span></div>
+    <div class="tl"><span class="gday" id="gDay"></span><div class="ruler" id="ruler"></div></div>
     <div class="rows" id="rows"></div>
-    <div class="ghint"><span><b>↑ ↓</b> escolher canal</span><span><b>OK</b> assistir</span><span><b>Voltar</b> fechar</span></div>
+    <div class="gdet" id="gdet"></div>
+    <div class="ghint"><span><b>↑ ↓</b> canal</span><span><b>← →</b> horário</span><span><b>OK</b> assistir</span><span><b>Voltar</b> fechar</span></div>
   </div>
 
   <button id="power" autofocus>
@@ -534,29 +548,61 @@ function mainEvent(e) {{
 
 // ---------- guia ----------
 let guideOpen = false, sel = 0;
+// Guia de grade: linha do tempo das próximas horas de cada canal (como o TuneGrid).
+// Vídeos viram blocos do tamanho da duração; um programa vira um bloco só com o nome dele.
+const SPAN = 90 * 60e3, STEP = 30 * 60e3, MAXOFF = 6 * 3600e3;
+let gOff = 0, gTick = 0;
+function timeline(ch, a, b) {
+  const L = lag[ch.n] || 0, out = []; let t = a - L, g = 0;
+  while (t < b - L && g++ < 300) {
+    const w = where(ch, t); if (!w) break;
+    const pk = w.prog ? w.prog.p.name + '@' + w.prog.start : '', last = out[out.length - 1];
+    if (pk && last && last.pk === pk) last.b = w.end + L;
+    else out.push({ a: w.start + L, b: w.end + L, it: w.its[w.i], prog: w.prog, pk: pk });
+    t = Math.max(w.end, t + 1000) + 1;
+  }
+  return out;
+}
 function renderGuide(keep) {
-  const now = Date.now();
+  const now = Date.now(), t0 = Math.floor(now / STEP) * STEP + gOff, t1 = t0 + SPAN;
+  const pct = t => (100 * (t - t0) / SPAN).toFixed(3) + '%';
   $('clock').textContent = hhmm(now);
+  const d0 = new Date(t0); $('gDay').textContent = gOff ? '+' + (gOff / 3600e3) + 'h · ' + hhmm(t0) : 'AGORA';
+  let rul = ''; for (let t = t0; t < t1; t += STEP) rul += '<span style="left:' + pct(t) + '">' + hhmm(t) + '</span>';
+  $('ruler').innerHTML = rul;
   const sc = $('rows').scrollTop;
   $('rows').innerHTML = chans.map((ch, i) => {
-    const f = fam(ch), isSel = i === sel, w = where(ch, tnow(ch));
-    let cells;
-    if (!w) {
-      cells = '<div class="cell off"><div class="t">Fora do ar</div></div><div class="cell off"></div><div class="cell off"></div>';
-    } else {
-      const it = w.its[w.i], d = dur(it), w1 = where(ch, w.end + 500), w2 = w1 ? where(ch, w1.end + 500) : null;
-      const pn = x => x && x.prog ? ' · ' + esc(x.prog.p.name) : '';
-      const cellOf = (x, t) => x ? '<div class="cell"><div class="h">' + hhmm(t + (lag[ch.n] || 0)) + pn(x) + '</div><div class="t">' + esc(title(x.its[x.i])) + '</div></div>' : '<div class="cell off"></div>';
-      cells = '<div class="cell now"><div class="h" style="color:' + f.color + '">' + (w.prog ? esc(w.prog.p.name) + ' · ' : '') + 'termina em ' + mmss((w.end - tnow(ch)) / 1000) + '</div><div class="t">' + esc(title(it)) + '</div><i class="bar" style="width:' + (100 * w.off / d).toFixed(1) + '%;background:' + f.color + '"></i></div>' +
-        cellOf(w1, w.end) + cellOf(w2, w1 ? w1.end : 0);
+    const f = fam(ch), isSel = i === sel, bl = timeline(ch, t0, t1);
+    let track;
+    if (!bl.length) track = '<div class="track off">Fora do ar</div>';
+    else {
+      track = '<div class="track">' + bl.map(x => {
+        const a = Math.max(x.a, t0), b = Math.min(x.b, t1), isNow = x.a <= now && now < x.b;
+        const nm = x.prog ? x.prog.p.name : title(x.it);
+        const wp = 100 * (b - a) / SPAN;
+        const cls = 'blk' + (x.prog ? ' prog' : '') + (isNow ? ' now' : '') + (x.b <= now ? ' past' : '') + (wp < 6 ? ' thin' : '');
+        const st = 'left:' + pct(a) + ';width:' + (100 * (b - a) / SPAN).toFixed(3) + '%' + (x.prog ? ';box-shadow:inset .5vh 0 0 ' + f.color + ',inset -.25vh 0 0 #0E0712' : '');
+        return '<div class="' + cls + '" style="' + st + '" title="' + hhmm(x.a) + ' · ' + esc(nm) + '"><div class="h"' + (x.prog ? ' style="color:' + f.color + '"' : '') + '>' + hhmm(x.a) + (x.prog ? ' · PROGRAMA' : '') + '</div><div class="t">' + esc(nm) + '</div></div>';
+      }).join('') + (now >= t0 && now < t1 ? '<i class="nowl" style="left:' + pct(now) + ';background:' + f.color + ';color:' + f.color + '"></i>' : '') + '</div>';
     }
     return '<div class="row' + (i === cur ? ' cur' : '') + '" data-i="' + i + '" style="' + (isSel ? 'box-shadow:0 0 0 .5vh ' + f.color : '') + '">' +
-      '<div class="lab"><span class="n disp fill" style="background:' + smallFill(f) + clipCss + '">' + pad(i) + '</span><span class="tx"><span class="nm">' + esc(ch.name) + '</span><span class="fam" style="color:' + f.color + '">' + f.label + '</span></span></div>' + cells + '</div>';
+      '<div class="lab"><span class="n disp fill" style="background:' + smallFill(f) + clipCss + '">' + pad(i) + '</span><span class="tx"><span class="nm">' + esc(ch.name) + '</span><span class="fam" style="color:' + f.color + '">' + f.label + '</span></span></div>' + track + '</div>';
   }).join('');
+  // detalhe do canal escolhido, em letra grande: agora e os próximos vídeos
+  const ch = chans[sel], f = fam(ch), L = lag[ch.n] || 0;
+  let det = '';
+  const w = where(ch, tnow(ch));
+  if (!w) det = '<span class="k" style="color:' + f.color + '">CH ' + pad(sel) + '</span><span class="v">' + esc(ch.name) + ' · fora do ar</span>';
+  else {
+    det = '<span class="k" style="color:' + f.color + '">AGORA</span><span class="v now">' + esc(title(w.its[w.i])) + (w.prog ? ' · ' + esc(w.prog.p.name) : '') + ' · termina em ' + mmss((w.end - tnow(ch)) / 1000) + '</span>';
+    let t = w.end + 500;
+    for (let n = 0; n < 3; n++) { const x = where(ch, t); if (!x) break; det += '<span class="k">' + hhmm(x.start + L) + '</span><span class="v">' + esc(title(x.its[x.i])) + (x.prog ? ' · ' + esc(x.prog.p.name) : '') + '</span>'; t = x.end + 500; }
+  }
+  $('gdet').innerHTML = det;
   if (keep) { $('rows').scrollTop = sc; return; }
   const r = $('rows').children[sel]; if (r) r.scrollIntoView({ block: 'nearest' });
 }
-function openGuide() { if (guideOpen) return; guideOpen = true; sel = cur; $('guide').classList.add('open'); $('banner').classList.remove('show'); renderGuide(); try { history.pushState({ g: 1 }, ''); } catch (e) {} }
+function openGuide() { if (guideOpen) return; guideOpen = true; sel = cur; gOff = 0; $('guide').classList.add('open'); $('banner').classList.remove('show'); renderGuide(); try { history.pushState({ g: 1 }, ''); } catch (e) {} }
 function closeGuide(fromPop) { if (!guideOpen) return; guideOpen = false; $('guide').classList.remove('open'); if (!fromPop) { try { history.back(); } catch (e) {} } }
 window.addEventListener('popstate', () => closeGuide(true));
 $('rows').addEventListener('click', e => { const r = e.target.closest('.row'); if (!r) return; cur = +r.dataset.i; closeGuide(); tune(); });
@@ -638,7 +684,7 @@ document.addEventListener('mousemove', () => { lastInput = 'mouse'; document.bod
 let digits = '', digT = 0;
 window.addEventListener('keydown', e => {
   const k = e.key; lastInput = 'key';
-  if (k === 'ArrowLeft') { const n = Date.now(); dbgTaps = dbgTaps.filter(x => n - x < 3000); dbgTaps.push(n); if (dbgTaps.length >= 5) { dbgTaps = []; dbgOn = !dbgOn; dbgShow(); } }
+  if (k === 'ArrowLeft' && !guideOpen) { const n = Date.now(); dbgTaps = dbgTaps.filter(x => n - x < 3000); dbgTaps.push(n); if (dbgTaps.length >= 5) { dbgTaps = []; dbgOn = !dbgOn; dbgShow(); } }
   if (autoMuted && on && !muted && ytReady) { autoMuted = false; yt.unMute(); }
   if (!on) { if (k === 'Enter' || k === ' ' || k.indexOf('Arrow') === 0) { e.preventDefault(); power(false); } return; }
   // na janela, OK (Enter) leva para o modo TV em tela cheia
@@ -646,6 +692,8 @@ window.addEventListener('keydown', e => {
   if (guideOpen) {
     if (k === 'ArrowUp') { sel = (sel - 1 + chans.length) % chans.length; renderGuide(); }
     else if (k === 'ArrowDown') { sel = (sel + 1) % chans.length; renderGuide(); }
+    else if (k === 'ArrowRight') { gOff = Math.min(MAXOFF, gOff + STEP); renderGuide(); }
+    else if (k === 'ArrowLeft') { gOff = Math.max(0, gOff - STEP); renderGuide(); }
     else if (k === 'Enter' || k === ' ') { cur = sel; closeGuide(); tune(); }
     else if (k === 'Escape' || k === 'Backspace' || k === 'g' || k === 'G' || k === 'GoBack' || k === 'BrowserBack') { closeGuide(); }
     else return;
@@ -738,7 +786,8 @@ setInterval(() => {
   const k = progKey(); if (k !== lastProg) { lastProg = k; tune(); return; }
   watchdog(); preload();
   if ($('banner').classList.contains('show') || win) banner(false);
-  if (guideOpen) renderGuide(); else if (win) renderGuide(true);
+  // o guia de grade é refeito a cada 5 s (mais leve para o Fire TV); teclas refazem na hora
+  if ((guideOpen || win) && ++gTick % 5 === 0) renderGuide(true);
   $('tClock').textContent = hhmm(Date.now());
   grab();
 }, 1000);
