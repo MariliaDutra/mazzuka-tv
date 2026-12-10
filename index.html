@@ -107,6 +107,8 @@ body.mouse .btns{display:flex}
 #power .ok{display:flex;align-items:center;gap:1.2vw;font-size:3.3vh;font-weight:600;color:#fff;background:var(--pink);border-radius:99vh;padding:1.6vh 3vw 1.6vh 1.2vw}
 #power .ok i{font-style:normal;width:6.4vh;height:6.4vh;border-radius:50%;background:var(--ink);color:var(--pink);display:flex;align-items:center;justify-content:center;font-size:2.2vh;font-weight:800}
 #power:focus-visible .ok{box-shadow:0 0 0 .6vh #F5C451}
+#dbg{position:fixed;z-index:99;top:1.5vh;right:1.5vw;width:34vw;max-height:60vh;overflow:hidden;background:rgba(0,0,0,.82);color:#7CFC9A;font:1.7vh/1.35 monospace;padding:1vh 1vw;border-radius:1vh;display:none;white-space:pre-wrap;pointer-events:none}
+#dbg.on{display:block}
 /* sintonizando: aparece na hora em que troca de canal, até o vídeo começar */
 #tuning{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2.6vh;padding:4vw;text-align:center;background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(255,255,255,.08),transparent 70%),var(--ground,#0E0712)}
 #tuning.on{display:flex;animation:tuIn .18s ease-out}
@@ -160,6 +162,7 @@ body.win #msg .bars2{height:12%}
 </style>
 </head>
 <body>
+<div id="dbg"></div>
 <div id="stage">
   <div id="top">
     <div class="lg disp fill" id="tLogo">MAZZUKA<small>TV</small></div>
@@ -442,7 +445,7 @@ function tune() {
   const k = key(s.it); curKey = k;
   if (s.it.yt) {
     vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
-    if (ytReady) { ytFrame(true); ytAt = Date.now(); ytSt = -1; yt.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off), suggestedQuality: isTV ? 'hd720' : 'default' }); if (muted) yt.mute(); else yt.unMute(); }
+    if (ytReady) { ytFrame(true); dlog('carrega ' + s.it.yt + ' em ' + Math.floor(s.off) + 's'); ytAt = Date.now(); ytSt = -1; yt.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off), suggestedQuality: isTV ? 'hd720' : 'default' }); if (muted) yt.mute(); else yt.unMute(); }
   } else {
     if (ytReady) { yt.stopVideo(); ytFrame(false); }
     vid.style.display = 'block'; vid.muted = muted; vid.src = s.it.src;
@@ -460,10 +463,10 @@ vid.addEventListener('error', () => { if (vid.getAttribute('src')) fail(); });
 window.onYouTubeIframeAPIReady = () => {
   yt = new YT.Player('yt', {
     width: '100%', height: '100%',
-    playerVars: { autoplay: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0 },
+    playerVars: { autoplay: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0, cc_load_policy: 0, modestbranding: 1 },
     events: {
       onReady: () => { ytReady = true; if (on) tune(); },
-      onError: () => { if (pendingPl) { pendingPl = null; tune(); } else fail(); },
+      onError: e => { dlog('ERRO do YouTube ' + e.data); if (pendingPl) { pendingPl = null; tune(); } else fail(); },
       onStateChange: e => {
         if (pendingPl) {
           const l = yt.getPlaylist();
@@ -475,6 +478,8 @@ window.onYouTubeIframeAPIReady = () => {
           const d = yt.getDuration(), vd = yt.getVideoData() || {};
           if (curKey && d) { info[curKey] = { d: d, t: (info[curKey] || {}).t || vd.title || null }; save('tv-info', info); }
         }
+        dlog('estado: ' + (ST[e.data] || e.data));
+        if (e.data === 1) { try { yt.unloadModule('captions'); yt.unloadModule('cc'); } catch (x) {} }
         if (e.data !== ytSt) { ytSt = e.data; ytAt = Date.now(); }
         if (e.data === 0) {
           const d = yt.getDuration(); if (curKey && d) { info[curKey] = Object.assign({}, info[curKey], { d: d }); save('tv-info', info); }
@@ -539,7 +544,7 @@ function step(d) {
   cur = (cur + d + chans.length) % chans.length;
   const ch = chans[cur], s = slot(ch);
   osd(); banner(true); skin(ch);
-  if (s) { hideMsg(); tuning(ch, s); staticOn(); if (ytReady) yt.pauseVideo(); vid.pause(); }
+  if (s) { hideMsg(); tuning(ch, s); staticOn(); if (ytReady) { dlog('zapping: pausa'); yt.pauseVideo(); } vid.pause(); }
   zapping = true; clearTimeout(zapT); zapT = setTimeout(tune, 350);
 }
 function setMute(m) { muted = m; save('tv-mute', m); vid.muted = m; if (ytReady) { if (m) yt.mute(); else yt.unMute(); } $('mMute').textContent = m ? 'Ligar som' : 'Tirar som'; }
@@ -591,6 +596,7 @@ document.addEventListener('mousemove', () => { lastInput = 'mouse'; document.bod
 let digits = '', digT = 0;
 window.addEventListener('keydown', e => {
   const k = e.key; lastInput = 'key';
+  if (k === 'ArrowLeft') { const n = Date.now(); dbgTaps = dbgTaps.filter(x => n - x < 3000); dbgTaps.push(n); if (dbgTaps.length >= 5) { dbgTaps = []; dbgOn = !dbgOn; dbgShow(); } }
   if (autoMuted && on && !muted && ytReady) { autoMuted = false; yt.unMute(); }
   if (!on) { if (k === 'Enter' || k === ' ' || k.indexOf('Arrow') === 0) { e.preventDefault(); power(false); } return; }
   // na janela, OK (Enter) leva para o modo TV em tela cheia
@@ -618,6 +624,21 @@ window.addEventListener('keydown', e => {
 }, true);
 
 let lastProg = '';
+// Diagnóstico: aperte ← cinco vezes seguidas (ou abra o site com ?debug) para ver o que o player faz
+const ST = { '-1': 'sem começar', 0: 'acabou', 1: 'tocando', 2: 'PAUSADO', 3: 'carregando', 5: 'pronto' };
+const dbgLines = []; let dbgOn = /debug/.test(location.search), dbgTaps = [];
+function dlog(m) {
+  const d = new Date(), t = String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+  dbgLines.push(t + ' ' + m); if (dbgLines.length > 16) dbgLines.shift();
+  if (dbgOn) $('dbg').textContent = dbgLines.join('\n');
+}
+function dbgShow() {
+  $('dbg').classList.toggle('on', dbgOn);
+  if (dbgOn) { let q = ''; try { const c = navigator.connection; if (c) q = ' · rede ' + (c.effectiveType || '') + ' ' + (c.downlink || '') + 'Mb'; } catch (e) {} dlog('diagnóstico ligado' + (isApp ? ' · app' : isTV ? ' · TV' : '') + q); }
+}
+document.addEventListener('visibilitychange', () => dlog('tela ' + (document.hidden ? 'ESCONDIDA' : 'visível')));
+window.addEventListener('blur', () => dlog('janela perdeu o foco'));
+window.addEventListener('focus', () => dlog('janela voltou ao foco'));
 // Vigia do player: o YouTube às vezes pausa sozinho, fica parado carregando ou é segurado pelo
 // navegador por causa do som. A TV nunca pausa de propósito, então qualquer pausa é destravada.
 let ytAt = 0, ytSt = -1, endT = 0, autoMuted = false;
@@ -628,12 +649,12 @@ function watchdog() {
   const t = (Date.now() - ytAt) / 1000;
   if (st === 1) { if (stOn) staticOff(); return; }
   if (st === 0) return;
-  if (st === 2 && t > 1.5) { yt.playVideo(); ytAt = Date.now(); }
+  if (st === 2 && t > 1.5) { dlog('vigia: estava pausado, mandei tocar'); yt.playVideo(); ytAt = Date.now(); }
   else if ((st === -1 || st === 5) && t > 4) {
-    if (t > 8 && !muted && !autoMuted) { autoMuted = true; yt.mute(); }
-    yt.playVideo();
+    if (t > 8 && !muted && !autoMuted) { autoMuted = true; yt.mute(); dlog('vigia: tirei o som para conseguir tocar'); }
+    dlog('vigia: não começou, mandei tocar'); yt.playVideo();
   }
-  if (t > 25) { ytAt = Date.now(); if (st === 3) tune(); else fail(); }
+  if (t > 25) { ytAt = Date.now(); dlog('vigia: 25s sem tocar, ' + (st === 3 ? 'recarrego' : 'pulo')); if (st === 3) tune(); else fail(); }
 }
 const progKey = () => { const pa = progAt(chans[cur], Date.now()); return pa ? pa.p.name + '@' + pa.start : ''; };
 setInterval(() => {
@@ -645,7 +666,7 @@ setInterval(() => {
   $('tClock').textContent = hhmm(Date.now());
   grab();
 }, 1000);
-setMute(muted); banner(false);
+setMute(muted); banner(false); if (dbgOn) dbgShow();
 loadGrade().then(g => { chans = build(g); if (cur >= chans.length) cur = 0; banner(false); if (on) tune(); prefetch(); });
 }
 </script>
