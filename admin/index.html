@@ -93,6 +93,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--pink);outline-of
     <nav>
       <button data-tab="canais" class="on">Canais</button>
       <button data-tab="programas">Programas</button>
+      <button data-tab="pedidos">Pedidos</button>
       <button data-tab="conta">Conta</button>
       <a class="btn sm" href="/" target="_blank" style="text-decoration:none">Abrir a TV ↗</a>
     </nav>
@@ -156,6 +157,7 @@ function render() {
   if (view && view.type === 'programa') return renderPrograma(m, view.key);
   if (tab === 'canais') renderCanais(m);
   else if (tab === 'programas') renderProgramas(m);
+  else if (tab === 'pedidos') renderPedidos(m);
   else renderConta(m);
 }
 
@@ -392,6 +394,40 @@ async function loadItens(pid) {
   $('vCount').textContent = ok.length + ' no ar · ' + hm(ok.reduce((s, v) => s + (v.duracao_seg || 240), 0));
   $('vList').innerHTML = vs.length ? vs.map(itemHtml).join('') : '<div class="muted">Nenhum vídeo ainda.</div>';
   wireItems($('vList'), vs, 'item', () => loadItens(pid));
+}
+
+// ---------- caixa de pedidos ----------
+// O que a Marília escreve aqui é lido pelo Caçador (toda quarta de madrugada), que faz e deixa a resposta.
+async function renderPedidos(m) {
+  m.innerHTML = '<h2>Caixa de pedidos</h2>' +
+    '<div class="card"><p class="muted small" style="margin-top:0">Cole links ou escreva o que quer, do seu jeito. Exemplos: "coloca esses no Pop Diva: https://youtu.be/…", "quero mais desfiles da Mangueira", "especial da Jinkx no CH 01 sábado à noite". O Caçador lê toda <b>quarta de madrugada</b>, faz e deixa a resposta aqui. Com pressa? Pede direto numa conversa com o Claude.</p>' +
+    '<textarea id="pdTxt" placeholder="Seu pedido…"></textarea>' +
+    '<div class="row" style="margin-top:10px"><button class="btn pri" id="pdGo">Enviar pedido</button></div></div>' +
+    '<div class="card"><h3>Pedidos</h3><div class="list" id="pdList"><div class="muted">Carregando...</div></div></div>';
+  $('pdGo').onclick = async () => {
+    const t = $('pdTxt').value.trim(); if (!t) return;
+    if (await rpcP('criar', { texto: t }, 'Pedido enviado')) { $('pdTxt').value = ''; loadPedidos(); }
+  };
+  loadPedidos();
+}
+async function rpcP(acao, dados, ok) {
+  try {
+    const r = await rpc('mazzuka_pedidos', { token: token, acao: acao, dados: dados || {} });
+    if (r && r.erro === 'login') { logout(true); return null; }
+    if (r && r.erro) { toast(r.erro, true); return null; }
+    if (ok) toast(ok); return r;
+  } catch (e) { toast(e.message, true); return null; }
+}
+async function loadPedidos() {
+  const ps = await rpcP('listar'); if (!ps) return;
+  const st = { novo: '<span class="chip">esperando</span>', feito: '<span class="chip ok">feito</span>', descartado: '<span class="chip bad">não deu</span>' };
+  const dt = d => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  $('pdList').innerHTML = ps.length ? ps.map(p => '<div class="item" style="flex-wrap:wrap;align-items:flex-start" data-id="' + p.id + '">' +
+    '<span class="d">' + dt(p.criado_em) + '</span><span class="grow" style="white-space:pre-wrap;word-break:break-word">' + esc(p.texto) + '</span>' + st[p.status] +
+    (p.status === 'novo' ? '<button class="btn sm danger" data-del="' + p.id + '">Apagar</button>' : '') +
+    (p.resposta ? '<div class="muted small" style="flex-basis:100%;white-space:pre-wrap">↳ ' + esc(p.resposta) + '</div>' : '') + '</div>').join('')
+    : '<div class="muted">Nenhum pedido ainda.</div>';
+  $('pdList').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (confirm('Apagar este pedido?') && await rpcP('apagar', { id: +b.dataset.del }, 'Apagado')) loadPedidos(); });
 }
 
 // ---------- conta ----------
