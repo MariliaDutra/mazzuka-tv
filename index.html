@@ -364,27 +364,33 @@ function where(ch, t) {
 // Passou de 5 minutos de diferença, volta para o horário da grade.
 const lag = {};
 const tnow = ch => Date.now() - (lag[ch.n] || 0);
-let effEnd = 0;
-// Acha, perto do horário atual do canal, onde a grade coloca o vídeo que está tocando.
+let effEnd = 0, loadAt = 0;
+// Onde a grade coloca o vídeo que está tocando: no item atual (cur) ou no anterior (prev),
+// quando o vídeo real é mais longo que a duração do catálogo e a grade já passou dele.
 function occ(ch, k) {
-  const w0 = where(ch, tnow(ch)); if (!w0) return [];
-  const ws = [w0, where(ch, w0.start - 1000), where(ch, w0.end + 500)];
-  return ws.filter(w => w && key(w.its[w.i]) === k);
+  const w0 = where(ch, tnow(ch)); if (!w0) return {};
+  if (key(w0.its[w0.i]) === k) return { cur: w0 };
+  const wp = where(ch, w0.start - 1000);
+  return wp && key(wp.its[wp.i]) === k ? { prev: wp } : {};
 }
-// Mantém a grade (faixa, painel e guia) colada no que o player está mostrando de verdade:
-// se o vídeo atrasou ou adiantou, o canal anda junto (até 10 min de diferença).
+const setLag = (ch, tn) => { let l = Date.now() - tn; if (Math.abs(l) > 600000) l = 0; lag[ch.n] = l; };
+// Mantém a faixa, o painel e o guia colados no vídeo que o player está mostrando de verdade.
+// Só mexe com o vídeo certo tocando há alguns segundos; nunca volta para um vídeo anterior.
 function sync(ct) {
-  const ch = chans[cur]; if (!ch || !curKey) return;
-  const now = Date.now(), L = lag[ch.n] || 0; let best = null;
-  occ(ch, curKey).forEach(w => { const nl = L + (tnow(ch) - (w.start + ct * 1000)); if (Math.abs(nl) <= 600000 && (best === null || Math.abs(nl - L) < Math.abs(best - L))) best = nl; });
-  if (best !== null && Math.abs(best - L) > 1500) { lag[ch.n] = best; dlog('acerto da grade ' + Math.round((best - L) / 1000) + 's'); }
+  const ch = chans[cur]; if (!ch || !curKey || Date.now() - loadAt < 3000) return;
+  const o = occ(ch, curKey), L = lag[ch.n] || 0;
+  if (o.cur) {
+    const d = dur(o.cur.its[o.cur.i]), tn = o.cur.start + Math.min(Math.max(ct, 0), d - 1) * 1000;
+    if (Math.abs(tnow(ch) - tn) > 1500) { setLag(ch, tn); dlog('acerto da grade ' + Math.round((lag[ch.n] - L) / 1000) + 's'); }
+  } else if (o.prev) {
+    // o vídeo ainda não acabou, mas a grade achava que sim: segura a grade no fim dele
+    setLag(ch, o.prev.end - 1000);
+  }
 }
 function onEnded() {
-  const ch = chans[cur];
+  const ch = chans[cur], o = occ(ch, curKey), w = o.cur || o.prev;
   // o próximo vídeo começa do começo: a grade do canal vai para o fim do vídeo que acabou
-  const w = occ(ch, curKey)[0];
-  if (w) { let l = (lag[ch.n] || 0) + (tnow(ch) - w.end) + 300; if (Math.abs(l) > 600000) l = 0; lag[ch.n] = l; dlog('fim do vídeo · atraso do canal ' + Math.round(l / 1000) + 's'); }
-  else if (effEnd) { let l = Date.now() - effEnd + 300; if (Math.abs(l) > 600000) l = 0; lag[ch.n] = l; }
+  if (w) { setLag(ch, w.end + 300); dlog('fim do vídeo · atraso do canal ' + Math.round((lag[ch.n] || 0) / 1000) + 's'); }
   tune();
 }
 function slot(ch, t) {
@@ -482,13 +488,14 @@ function tune() {
     clearTimeout(plTimer); plTimer = setTimeout(() => { if (pendingPl) { pendingPl = null; tune(); } }, 7000);
     return;
   }
-  const s = slot(ch);
+  let s = slot(ch);
+  if (s && s.left < 4) { setLag(ch, tnow(ch) + s.left * 1000 + 300); s = slot(ch); }
   effEnd = s ? tnow(ch) + s.left * 1000 : 0;
   if (!s) { if (ytReady) yt.stopVideo(); vid.pause(); staticOff(); curKey = null; showOff(ch); return; }
   const k = key(s.it);
   // o próximo vídeo já está carregado no player reserva: troca de lugar, sem "Sintonizando"
   if (s.it.yt && ytReady && spareReady && preKey === k && preReady && s.off < 5) {
-    const old = yt; yt = spare; spare = old; curKey = k; preKey = null; preReady = false;
+    const old = yt; yt = spare; spare = old; curKey = k; loadAt = Date.now(); preKey = null; preReady = false;
     try { old.stopVideo(); } catch (e) {}
     old.getIframe().style.opacity = '0'; old.getIframe().style.pointerEvents = 'none'; old.mute();
     yt.getIframe().style.opacity = '1'; yt.getIframe().style.display = 'block';
@@ -500,7 +507,7 @@ function tune() {
   }
   if (preKey && preKey !== k && spareReady) { try { spare.stopVideo(); } catch (e) {} preKey = null; preReady = false; }
   hideMsg(); tuning(ch, s); staticOn();
-  curKey = k;
+  curKey = k; loadAt = Date.now();
   if (s.it.yt) {
     vid.pause(); vid.removeAttribute('src'); vid.style.display = 'none';
     if (ytReady) { ytFrame(true); played = false; dlog('carrega ' + s.it.yt + ' em ' + Math.floor(s.off) + 's'); ytAt = Date.now(); ytSt = -1; yt.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off), suggestedQuality: isTV ? 'hd720' : 'default' }); if (muted) yt.mute(); else yt.unMute(); }
@@ -557,7 +564,7 @@ function mainEvent(e) {{
         if (e.data === 1) { played = true; try { yt.unloadModule('captions'); yt.unloadModule('cc'); } catch (x) {} }
         if (e.data === 3 && played) stalled();
         if (e.data !== ytSt) { ytSt = e.data; ytAt = Date.now(); }
-        if (e.data === 0) {
+        if (e.data === 0 && played && ('yt:' + ((yt.getVideoData() || {}).video_id)) === curKey) {
           const d = yt.getDuration(); if (curKey && d) { info[curKey] = Object.assign({}, info[curKey], { d: d }); save('tv-info', info); }
           onEnded();
         }
@@ -788,8 +795,8 @@ function watchdog() {
   let st; try { st = yt.getPlayerState(); } catch (e) { return; }
   if (st !== ytSt) { ytSt = st; ytAt = Date.now(); }
   const t = (Date.now() - ytAt) / 1000;
-  if (st === 1) { if (stOn) staticOff(); try { sync(yt.getCurrentTime()); } catch (e) {} return; }
-  if (st === 0) return;
+  if (st === 1) { if (stOn) staticOff(); try { const vd = yt.getVideoData() || {}; if ('yt:' + vd.video_id === curKey) sync(yt.getCurrentTime()); } catch (e) {} return; }
+  if (st === 0) { if (t > 3) { ytAt = Date.now(); dlog('vigia: vídeo parado no fim, vou para o próximo'); onEnded(); } return; }
   if (st === 2 && t > 1.5) { dlog('vigia: estava pausado, mandei tocar'); yt.playVideo(); ytAt = Date.now(); }
   else if ((st === -1 || st === 5) && t > 4) {
     if (t > 8 && !muted && !autoMuted) { autoMuted = true; yt.mute(); dlog('vigia: tirei o som para conseguir tocar'); }
@@ -810,7 +817,7 @@ setInterval(() => {
   grab();
 }, 1000);
 setMute(muted); banner(false); if (dbgOn) dbgShow();
-if (dbgOn) window.mzDbg = { sync: sync, slot: () => slot(chans[cur]), title: title, lag: lag, ch: () => chans[cur] };
+if (dbgOn) window.mzDbg = { tune: tune, dur: dur, yt: () => yt, sync: sync, slot: () => slot(chans[cur]), title: title, lag: lag, ch: () => chans[cur] };
 loadGrade().then(g => { chans = build(g); if (cur >= chans.length) cur = 0; banner(false); if (on) tune(); prefetch(); });
 }
 </script>
