@@ -17,7 +17,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .disp{font-family:'Archivo Black',Inter,sans-serif;font-weight:400}
 #stage{position:fixed;inset:0}
 #stage iframe,#yt,#vid{position:absolute;inset:0;width:100%;height:100%;border:0}
-#vid{transition:opacity .6s linear}
 #vid{display:none;object-fit:contain;background:#000}
 #static{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:none}
 #shield{position:absolute;inset:0;cursor:none;outline:none}
@@ -523,28 +522,13 @@ function tune() {
   // o próximo vídeo já está carregado no player reserva: troca de lugar, sem "Sintonizando"
   if (s.it.yt && ytReady && spareReady && preKey === k && preReady && s.off < 5) {
     const old = yt; yt = spare; spare = old; curKey = k; loadAt = Date.now(); preKey = null; preReady = false;
-    const fo = old.getIframe(), fn = yt.getIframe(), fade = xfNow, XF = xfMs(); xfNow = false;
+    try { old.stopVideo(); } catch (e) {}
+    old.getIframe().style.opacity = '0'; old.getIframe().style.pointerEvents = 'none'; old.mute();
+    yt.getIframe().style.opacity = '1'; yt.getIframe().style.display = 'block';
     vid.pause(); vid.style.display = 'none'; hideMsg();
-    fo.style.pointerEvents = 'none'; fn.style.display = 'block';
-    if (fade) {
-      // transição suave: o próximo vídeo aparece por cima enquanto o anterior some, imagem e som juntos
-      fn.style.transition = 'none'; fn.style.opacity = '0'; void fn.offsetWidth;
-      fn.style.transition = fo.style.transition = 'opacity ' + XF + 'ms linear';
-      fn.style.opacity = '1'; fo.style.opacity = '0';
-      if (muted) yt.mute(); else { yt.setVolume(0); yt.unMute(); }
-      const t0 = Date.now(), np = yt;
-      clearInterval(xfT); xfT = setInterval(() => {
-        const r = Math.min(1, (Date.now() - t0) / XF);
-        try { if (!muted) { np.setVolume(Math.round(100 * r)); old.setVolume(Math.round(100 * (1 - r))); } } catch (e) {}
-        if (r >= 1) { clearInterval(xfT); try { old.mute(); old.stopVideo(); old.setVolume(100); } catch (e) {} fo.style.transition = fn.style.transition = ''; }
-      }, 50);
-    } else {
-      try { old.stopVideo(); } catch (e) {}
-      fo.style.opacity = '0'; old.mute(); fn.style.opacity = '1';
-      if (muted) yt.mute(); else { yt.setVolume(100); yt.unMute(); }
-    }
+    if (muted) yt.mute(); else yt.unMute();
     if (s.off > 1) yt.seekTo(s.off, true);
-    played = false; ytAt = Date.now(); ytSt = -1; yt.playVideo(); dlog((fade ? 'transição suave para ' : 'troca instantânea para ') + s.it.yt);
+    played = false; ytAt = Date.now(); ytSt = -1; yt.playVideo(); dlog('troca instantânea para ' + s.it.yt);
     return;
   }
   if (preKey && preKey !== k && spareReady) { try { spare.stopVideo(); } catch (e) {} preKey = null; preReady = false; }
@@ -556,7 +540,7 @@ function tune() {
     if (ytReady) { ytFrame(true); played = false; dlog('carrega ' + s.it.yt + ' em ' + Math.floor(s.off) + 's'); ytAt = Date.now(); ytSt = -1; yt.loadVideoById({ videoId: s.it.yt, startSeconds: Math.floor(s.off), suggestedQuality: isTV ? 'hd720' : 'default' }); if (muted) yt.mute(); else yt.unMute(); }
   } else {
     if (ytReady) { yt.stopVideo(); ytFrame(false); }
-    vid.style.opacity = '0'; vid.style.display = 'block'; vid.muted = muted; vid.src = s.it.src;
+    vid.style.display = 'block'; vid.muted = muted; vid.src = s.it.src;
     vid.onloadedmetadata = () => {
       info[k] = Object.assign({}, info[k], { d: vid.duration }); save('tv-info', info);
       const s2 = slot(ch); vid.currentTime = s2 && key(s2.it) === k ? s2.off : 0; vid.play().catch(() => {});
@@ -564,25 +548,13 @@ function tune() {
   }
 }
 function fail() { if (curKey) bad.add(curKey); tune(); }
-vid.addEventListener('playing', () => { staticOff(); vid.style.opacity = '1'; });
+vid.addEventListener('playing', staticOff);
 vid.addEventListener('ended', onEnded);
 vid.addEventListener('error', () => { if (vid.getAttribute('src')) fail(); });
 
 // Dois players do YouTube: o que está na tela e um reserva, escondido, que carrega o próximo
 // vídeo do canal uns segundos antes do atual acabar. Na hora da troca, eles trocam de lugar.
 let spare = null, spareReady = false, preKey = null, preReady = false;
-// Transição suave: XF ms antes do fim de um vídeo do YouTube, se o próximo já está pronto no
-// player reserva, ele começa a tocar e os dois se misturam (imagem e som) em vez do corte seco.
-const xfMs = () => isTV ? 700 : 1000;
-let xfNow = false, xfT = 0;
-setInterval(() => {
-  if (!on || zapping || !ytReady || !preReady || !preKey || !curKey || curKey.indexOf('yt:') || ytSt !== 1) return;
-  try {
-    if ('yt:' + (yt.getVideoData() || {}).video_id !== curKey) return;
-    const d = yt.getDuration(), t = yt.getCurrentTime();
-    if (d > 5 && t > 2 && d - t < xfMs() / 1000 + 0.15) { xfNow = true; dlog('fim chegando: transição suave'); onEnded(); xfNow = false; }
-  } catch (e) {}
-}, 150);
 // Canal vizinho (só no computador): um terceiro player fica tocando, escondido e sem som, o canal
 // para onde a pessoa provavelmente vai (o próximo na direção em que ela está zapeando).
 // Ao trocar para ele, é só mostrar e ligar o som: troca na hora, já no meio do que está passando.
